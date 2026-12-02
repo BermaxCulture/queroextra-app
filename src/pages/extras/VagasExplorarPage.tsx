@@ -50,6 +50,7 @@ export default function VagasExplorarPage() {
   const [sortMode, setSortMode] = React.useState<'recentes' | 'maior_valor' | 'mais_proximo'>('recentes')
   const [searchTerm, setSearchTerm] = React.useState('')
   const [showSearchInput, setShowSearchInput] = React.useState(false)
+  const [dateFilter, setDateFilter] = React.useState<'all' | 'hoje' | 'amanha' | 'fim_de_semana'>('all')
 
   // Filtros de localização
   const [cidadeFilter, setCidadeFilter] = React.useState('')
@@ -95,8 +96,8 @@ export default function VagasExplorarPage() {
         setAppliedJobIds(ids)
       }
     } catch (err: any) {
-      const msg = err?.message || err?.details || (typeof err === 'object' ? JSON.stringify(err) : String(err))
-      showToast(`Erro ao carregar vagas: ${msg}`, 'error')
+      console.error('[VagasExplorar] Erro ao carregar vagas:', err)
+      showToast('Não foi possível carregar as vagas agora. Tente novamente em instantes.', 'error')
     } finally {
       setLoading(false)
     }
@@ -181,6 +182,26 @@ export default function VagasExplorarPage() {
       result = result.filter((job) => job.categoria === selectedCategory)
     }
 
+    // Filtro por data do turno
+    if (dateFilter !== 'all') {
+      result = result.filter((job) => {
+        if (!job.data_inicio) return false
+        const d = new Date(job.data_inicio)
+        const hoje = new Date()
+        if (dateFilter === 'hoje') return d.toDateString() === hoje.toDateString()
+        if (dateFilter === 'amanha') {
+          const amanha = new Date()
+          amanha.setDate(hoje.getDate() + 1)
+          return d.toDateString() === amanha.toDateString()
+        }
+        if (dateFilter === 'fim_de_semana') {
+          const dia = d.getDay()
+          return dia === 0 || dia === 6
+        }
+        return true
+      })
+    }
+
     // Ordenação
     if (sortMode === 'maior_valor') {
       result.sort((a, b) => b.valor - a.valor)
@@ -189,12 +210,19 @@ export default function VagasExplorarPage() {
     }
 
     return result
-  }, [jobs, appliedJobIds, selectedCategory, sortMode, searchTerm, cidadeFilter, estadoFilter])
+  }, [jobs, appliedJobIds, selectedCategory, sortMode, searchTerm, cidadeFilter, estadoFilter, dateFilter])
 
   const sortOptions: { value: typeof sortMode; label: string }[] = [
     { value: 'recentes', label: 'Mais recentes' },
     { value: 'maior_valor', label: 'Maior valor' },
     { value: 'mais_proximo', label: 'Mais próximo' },
+  ]
+
+  const dateOptions: { value: typeof dateFilter; label: string }[] = [
+    { value: 'all', label: 'Qualquer data' },
+    { value: 'hoje', label: 'Hoje' },
+    { value: 'amanha', label: 'Amanhã' },
+    { value: 'fim_de_semana', label: 'Fim de semana' },
   ]
 
   const hasLocationFilter = cidadeFilter || estadoFilter
@@ -313,6 +341,19 @@ export default function VagasExplorarPage() {
                 variant="filter"
                 selected={sortMode === opt.value}
                 onClick={() => setSortMode(opt.value)}
+              />
+            ))}
+          </div>
+
+          {/* Filtro por data do turno */}
+          <div className="overflow-x-auto whitespace-nowrap py-1 flex gap-2 scrollbar-none">
+            {dateOptions.map((opt) => (
+              <Chip
+                key={opt.value}
+                label={opt.label}
+                variant="filter"
+                selected={dateFilter === opt.value}
+                onClick={() => setDateFilter(opt.value)}
               />
             ))}
           </div>

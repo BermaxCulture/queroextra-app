@@ -129,6 +129,11 @@ export default function NovaVaga() {
   })
 
   const watchUrgent = watch('urgente')
+  const watchInicio = watch('data_inicio')
+  const watchFim = watch('data_fim')
+  const dataFimInvalida = Boolean(
+    watchInicio && watchFim && new Date(watchFim) <= new Date(watchInicio)
+  )
 
   const checkJobLimit = React.useCallback(async () => {
     if (!company?.id) return
@@ -333,6 +338,11 @@ export default function NovaVaga() {
             {...register('data_fim')}
           />
         </div>
+        {dataFimInvalida && (
+          <p className="text-[12px] text-qe-error -mt-3" role="alert">
+            A data e hora de término devem ser posteriores às de início.
+          </p>
+        )}
 
         {/* Descrição */}
         <div className="flex flex-col gap-1.5 w-full">
