@@ -14,12 +14,6 @@ export default function EmpresaAguardandoPage() {
       navigate('/login', { replace: true })
       return
     }
-    const hasDocs =
-      Array.isArray(company?.documento_url) && company.documento_url.length > 0
-    if (!hasDocs) {
-      navigate('/cadastro/empresa/documentos', { replace: true })
-      return
-    }
     if (company?.status === 'aprovado') {
       navigate('/empresa', { replace: true })
     }
@@ -49,9 +43,8 @@ export default function EmpresaAguardandoPage() {
           </p>
 
           <p className="text-[14px] text-qe-gray-500 leading-relaxed mb-8">
-            Isso pode ter ocorrido por inconsistência nos documentos enviados ou por não atender
-            aos critérios da plataforma. Entre em contato com nosso suporte para mais
-            informações ou para solicitar uma nova análise.
+            Isso pode ter ocorrido por não atender aos critérios da plataforma. Entre em contato
+            com nosso suporte para mais informações ou para solicitar uma nova análise.
           </p>
 
           <div className="flex flex-col gap-3">
@@ -80,8 +73,8 @@ export default function EmpresaAguardandoPage() {
         <h1 className="text-[24px] font-bold text-qe-black mb-3">Cadastro em análise</h1>
 
         <p className="text-[15px] text-qe-gray-600 leading-relaxed mb-2">
-          Olá, <strong>{profile?.nome}</strong>! Recebemos seus documentos e seu cadastro está
-          com status <strong className="text-qe-yellow-text">pendente</strong>.
+          Olá, <strong>{profile?.nome}</strong>! Seu cadastro está com status{' '}
+          <strong className="text-qe-yellow-text">pendente</strong>.
         </p>
 
         <p className="text-[14px] text-qe-gray-500 leading-relaxed mb-8">

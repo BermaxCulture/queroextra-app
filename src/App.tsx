@@ -15,7 +15,8 @@ import CadastroPage from '@/pages/auth/CadastroPage'
 import CadastroEmpresaEtapa1Page from '@/pages/auth/CadastroEmpresaEtapa1Page'
 import VerificarEmailPage from '@/pages/auth/VerificarEmailPage'
 import EmailConfirmadoPage from '@/pages/auth/EmailConfirmadoPage'
-import CadastroEmpresaEtapa2Page from '@/pages/auth/CadastroEmpresaEtapa2Page'
+// Etapa de documentos da empresa desativada (cadastro sem validacao de documentos).
+// import CadastroEmpresaEtapa2Page from '@/pages/auth/CadastroEmpresaEtapa2Page'
 import EmpresaAguardandoPage from '@/pages/empresa/EmpresaAguardandoPage'
 import { EmpresaRouteGuard } from '@/components/empresa/EmpresaRouteGuard'
 import StylesPage from '@/pages/styles/StylesPage'
@@ -30,6 +31,7 @@ import AdminDashboard from '@/pages/admin/AdminDashboard'
 import AdminLoginPage from '@/pages/admin/AdminLoginPage'
 import ValidarEmpresas from '@/pages/admin/ValidarEmpresas'
 import PagamentosConfigPage from '@/pages/admin/PagamentosConfigPage'
+import RepassesPage from '@/pages/admin/RepassesPage'
 import AdminLayout from '@/pages/admin/AdminLayout'
 
 function ScrollToTop() {
@@ -63,11 +65,13 @@ function App() {
             <Route path="/cadastro/empresa" element={<GuestRoute><CadastroEmpresaEtapa1Page /></GuestRoute>} />
             <Route path="/verificar-email" element={<VerificarEmailPage />} />
             <Route path="/email-confirmado" element={<EmailConfirmadoPage />} />
+            {/* Etapa de documentos da empresa desativada (cadastro sem validacao de documentos).
             <Route
               path="/cadastro/empresa/documentos"
               element={<CadastroEmpresaEtapa2Page />}
             />
-            
+            */}
+
             <Route path="/styles" element={<StylesPage />} />
             <Route path="/termos" element={<TermosDeUso />} />
             <Route path="/privacidade" element={<Privacidade />} />
@@ -135,6 +139,16 @@ function App() {
                 <ProtectedRoute allowedRole="admin" loginPath="/admin/login">
                   <AdminLayout>
                     <PagamentosConfigPage />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/repasses"
+              element={
+                <ProtectedRoute allowedRole="admin" loginPath="/admin/login">
+                  <AdminLayout>
+                    <RepassesPage />
                   </AdminLayout>
                 </ProtectedRoute>
               }

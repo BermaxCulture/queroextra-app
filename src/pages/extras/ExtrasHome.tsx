@@ -12,7 +12,9 @@ import PerfilPage from './PerfilPage'
 import EmpresaPerfilPage from './EmpresaPerfilPage'
 import FreelancerCheckinPage from './FreelancerCheckinPage'
 import OnboardingModal from './OnboardingPage'
+import FreelancerPerfilOnboarding from './FreelancerPerfilOnboarding'
 import { CarteirePage } from './CarteirePage'
+import { useAuth } from '@/contexts/AuthContext'
 
 const freelancerSidebarItems: SidebarItem[] = [
   { value: 'explorar', label: 'Explorar', icon: <Compass size={20} /> },
@@ -29,6 +31,11 @@ const freelancerSidebarItems: SidebarItem[] = [
 export default function ExtrasHome() {
   const location = useLocation()
   const navigate = useNavigate()
+  const { freelancer } = useAuth()
+
+  // Primeiro acesso do freelancer: etapa de perfil (trabalhos, experiência,
+  // valor, endereço e raio) bloqueia a navegação até ser concluída.
+  const precisaCompletarPerfil = !!freelancer && !freelancer.perfil_completo_at
 
   const getActiveTab = () => {
     const path = location.pathname
@@ -57,6 +64,9 @@ export default function ExtrasHome() {
         onChange={handleTabChange}
         role="freelancer"
       />
+
+      {/* Etapa de perfil no primeiro acesso — cobre tudo até ser concluída */}
+      {precisaCompletarPerfil && <FreelancerPerfilOnboarding />}
 
       {/* Modal de onboarding — aparece sobre o conteúdo se status for null */}
       <OnboardingModal />

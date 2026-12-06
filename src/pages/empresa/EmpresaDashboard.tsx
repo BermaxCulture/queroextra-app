@@ -9,7 +9,6 @@ import {
   Button,
   useToast,
   EmptyState,
-  ResponsiveSheet,
   SkeletonCard,
 } from '@/components/ui'
 import {
@@ -23,10 +22,8 @@ import {
   Wine,
   UserCheck,
   Briefcase,
-  AlertCircle,
   Check,
   X,
-  Phone,
   ClipboardList,
 } from 'lucide-react'
 import { ReviewModal } from '@/components/ReviewModal/ReviewModal'
@@ -96,13 +93,6 @@ export default function EmpresaDashboard() {
   const openReview = (review: PendingReview) => { setActiveReview(review); setReviewModalOpen(true) }
   const closeReview = () => { setReviewModalOpen(false) }
   const handleReviewDone = () => { setReviewModalOpen(false); refreshReviews() }
-
-  // Estados para Modal de Confirmação de Aprovação (MVP sem Stripe)
-  const [isConfirmOpen, setIsConfirmOpen] = React.useState(false)
-  const [confirmAppId, setConfirmAppId] = React.useState<string | null>(null)
-  const [confirmFreelancerName, setConfirmFreelancerName] = React.useState('')
-  const [confirmFreelancerPhone, setConfirmFreelancerPhone] = React.useState<string | null>(null)
-  const [isActionLoading, setIsActionLoading] = React.useState(false)
 
   // Recarregar os dados do painel
   const loadDashboardData = React.useCallback(async () => {
@@ -266,36 +256,12 @@ export default function EmpresaDashboard() {
     }
   }, [company?.id, loadDashboardData])
 
-  // Gatilho de Aprovação Rápida (Abra o Modal)
-  const triggerApprove = (appId: string, freelancerName: string, phone: string | null) => {
-    setConfirmAppId(appId)
-    setConfirmFreelancerName(freelancerName)
-    setConfirmFreelancerPhone(phone)
-    setIsConfirmOpen(true)
-  }
-
-  // Confirmar Aprovação
-  const confirmApprove = async () => {
-    if (!confirmAppId) return
-    try {
-      setIsActionLoading(true)
-
-      const { error } = await supabase
-        .from('applications')
-        .update({ status: 'aprovado' })
-        .eq('id', confirmAppId)
-
-      if (error) throw error
-
-      showToast(`Candidato ${confirmFreelancerName} aprovado com sucesso!`, 'success')
-      setIsConfirmOpen(false)
-      loadDashboardData()
-    } catch (err: any) {
-      console.error('Erro ao aprovar candidato:', err)
-      showToast('Erro ao aprovar candidato.', 'error')
-    } finally {
-      setIsActionLoading(false)
-    }
+  // Aprovação Rápida: leva a empresa pro fluxo de cobrança PIX da vaga (não
+  // aprova direto). A candidatura só vira 'aprovado' depois que a empresa paga
+  // o PIX na tela de candidatos; aprovar aqui direto deixava o freelancer sem
+  // cobrança e sem saldo na carteira.
+  const goToCandidatePayment = (jobId: string) => {
+    navigate(`/empresa/vagas/${jobId}?tab=candidatos`)
   }
 
   // Rejeitar Candidato
@@ -454,6 +420,11 @@ export default function EmpresaDashboard() {
                   (a) => a.status === 'pendente'
                 )
                 const pendingCount = pendingApps.length
+                const approvedApps = (job.applications || []).filter(
+                  (a) => a.status === 'aprovado'
+                )
+                const approvedCount = approvedApps.length
+                const firstApproved = approvedApps[0]
 
                 return (
                   <div
@@ -505,51 +476,62 @@ export default function EmpresaDashboard() {
                     </div>
 
                     {/* Candidatos e Botão */}
-                    <div className="flex items-center justify-between pt-2">
-                      <div className="flex items-center gap-3">
-                        {/* Avatares de candidatos pendentes (máx 3) */}
+                    <div className="flex items-center justify-between gap-3 pt-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         {pendingCount > 0 ? (
-                          <div className="flex -space-x-2.5 overflow-hidden">
-                            {pendingApps.slice(0, 3).map((app) => (
-                              <Avatar
-                                key={app.id}
-                                size="xs"
-                                src={app.freelancers?.profiles?.avatar_url || undefined}
-                                name={app.freelancers?.profiles?.nome || 'F'}
-                                className="border-2 border-white"
-                              />
-                            ))}
-                            {pendingCount > 3 && (
-                              <div className="w-7 h-7 rounded-full bg-qe-gray-100 text-qe-gray-500 flex items-center justify-center text-[10px] font-bold border-2 border-white select-none shrink-0">
-                                +{pendingCount - 3}
-                              </div>
-                            )}
-                          </div>
+                          <>
+                            {/* Avatares de candidatos pendentes (máx 3) */}
+                            <div className="flex -space-x-2.5 overflow-hidden">
+                              {pendingApps.slice(0, 3).map((app) => (
+                                <Avatar
+                                  key={app.id}
+                                  size="xs"
+                                  src={app.freelancers?.profiles?.avatar_url || undefined}
+                                  name={app.freelancers?.profiles?.nome || 'F'}
+                                  className="border-2 border-white"
+                                />
+                              ))}
+                              {pendingCount > 3 && (
+                                <div className="w-7 h-7 rounded-full bg-qe-gray-100 text-qe-gray-500 flex items-center justify-center text-[10px] font-bold border-2 border-white select-none shrink-0">
+                                  +{pendingCount - 3}
+                                </div>
+                              )}
+                            </div>
+                            <Badge variant="urgent">
+                              {pendingCount} {pendingCount === 1 ? 'CANDIDATO' : 'CANDIDATOS'}
+                            </Badge>
+                          </>
+                        ) : approvedCount > 0 ? (
+                          <>
+                            <Avatar
+                              size="xs"
+                              src={firstApproved?.freelancers?.profiles?.avatar_url || undefined}
+                              name={firstApproved?.freelancers?.profiles?.nome || 'F'}
+                              className="border-2 border-white shrink-0"
+                            />
+                            <span className="text-[12px] font-bold text-qe-gray-700 truncate max-w-[110px]">
+                              {firstApproved?.freelancers?.profiles?.nome || 'Contratado'}
+                            </span>
+                            <Badge variant="confirmed">Contratado</Badge>
+                          </>
                         ) : (
                           <span className="text-[12px] text-qe-gray-400 font-medium">
                             Nenhum candidato ainda
                           </span>
-                        )}
-
-                        {/* Badge de candidatos pendentes */}
-                        {pendingCount > 0 && (
-                          <Badge variant="urgent">
-                            {pendingCount} {pendingCount === 1 ? 'CANDIDATO' : 'CANDIDATOS'}
-                          </Badge>
                         )}
                       </div>
 
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="font-bold flex items-center gap-1 text-[13px] hover:text-qe-yellow-text"
+                        className="font-bold flex items-center gap-1 text-[13px] hover:text-qe-yellow-text shrink-0"
                         onClick={() =>
-                          pendingCount > 0
+                          pendingCount > 0 || approvedCount > 0
                             ? navigate(`/empresa/vagas/${job.id}?tab=candidatos`)
                             : navigate(`/empresa/vagas/${job.id}`)
                         }
                       >
-                        {pendingCount > 0 ? 'ANALISAR PERFIS' : 'GERENCIAR'}
+                        {pendingCount > 0 ? 'ANALISAR PERFIS' : approvedCount > 0 ? 'VER CONTRATADO' : 'GERENCIAR'}
                         <ArrowRight size={14} />
                       </Button>
                     </div>
@@ -658,9 +640,9 @@ export default function EmpresaDashboard() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => triggerApprove(cand.id, cand.name, cand.celular || null)}
+                        onClick={() => goToCandidatePayment(cand.jobId)}
                         className="w-8 h-8 rounded-full bg-qe-success-bg hover:bg-qe-success/20 flex items-center justify-center text-qe-success border-none cursor-pointer"
-                        title="Aprovar Candidato"
+                        title="Aprovar e pagar"
                       >
                         <Check size={15} />
                       </button>
@@ -772,61 +754,6 @@ export default function EmpresaDashboard() {
         />
       )}
 
-      {/* Modal de Confirmação de Aprovação (MVP sem Stripe) */}
-      <ResponsiveSheet
-        open={isConfirmOpen}
-        onClose={() => setIsConfirmOpen(false)}
-        title="Confirmar Contratação"
-      >
-        <div className="p-6 space-y-6">
-          <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-qe-md p-4">
-            <AlertCircle className="text-amber-600 shrink-0 mt-0.5" size={20} />
-            <div className="text-[13px] text-amber-800 leading-relaxed">
-              <strong>Integração de pagamento em breve!</strong> No momento, a plataforma não
-              processa pagamentos via cartão/Pix. Você deve combinar o pagamento da diária
-              diretamente com o profissional após o fim do turno.
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <p className="text-[14px] text-qe-gray-700">
-              Deseja realmente confirmar a contratação de <strong>{confirmFreelancerName}</strong>?
-            </p>
-
-            <div className="bg-qe-gray-50 border border-qe-gray-100 rounded-qe-sm p-4 space-y-2">
-              <div className="text-[11px] font-bold text-qe-gray-400 uppercase tracking-[0.5px]">
-                Contato Liberado do Profissional
-              </div>
-              <div className="flex items-center gap-2 text-[14px] text-qe-gray-800 font-bold">
-                <Phone size={15} className="text-qe-yellow-text" />
-                <span>{confirmFreelancerPhone || 'Não informado'}</span>
-              </div>
-              <p className="text-[11px] text-qe-gray-400 mt-1">
-                Uma vez aprovado, o contato de celular do profissional será exibido no seu painel para contato via WhatsApp.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3 justify-end pt-4 border-t border-qe-gray-100">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsConfirmOpen(false)}
-              disabled={isActionLoading}
-            >
-              Cancelar
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={confirmApprove}
-              loading={isActionLoading}
-            >
-              Confirmar Aprovação
-            </Button>
-          </div>
-        </div>
-      </ResponsiveSheet>
     </div>
   )
 }

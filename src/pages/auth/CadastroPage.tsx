@@ -17,7 +17,6 @@ import {
 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { Button, Input, useToast, Chip } from '@/components/ui'
-import { FREELANCER_HABILIDADES } from '@/constants/freelancerSkills'
 import { formatCpf, isValidCpf, stripCpf } from '@/lib/validators/cpf'
 import { formatPhone, isValidWhatsAppPhone, stripPhone } from '@/lib/validators/phone'
 import { checkEmailAvailable } from '@/services/auth/checkEmailAvailable'
@@ -45,9 +44,6 @@ const freelancerCadastroSchema = z.object({
   email: z.string().email('E-mail inválido'),
   celular: celularSchema,
   password: passwordSchema,
-  habilidades: z
-    .array(z.enum(FREELANCER_HABILIDADES))
-    .min(1, 'Selecione ao menos uma habilidade'),
   aceite_termos: z.literal(true, {
     error: 'Você precisa aceitar os Termos de Uso',
   }),
@@ -88,13 +84,11 @@ export default function CadastroPage() {
     defaultValues: {
       celular: '',
       cpf: '',
-      habilidades: [],
       aceite_termos: undefined,
     },
   })
 
   const passwordValue = watch('password', '')
-  const habilidades = watch('habilidades', []) ?? []
   const freelancerErrors = errors as FieldErrors<FreelancerCadastroData>
 
   const handleCelularChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -103,14 +97,6 @@ export default function CadastroPage() {
 
   const handleCpfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setValue('cpf', formatCpf(e.target.value), { shouldValidate: true })
-  }
-
-  const toggleHabilidade = (skill: (typeof FREELANCER_HABILIDADES)[number]) => {
-    const current = habilidades as (typeof FREELANCER_HABILIDADES)[number][]
-    const next = current.includes(skill)
-      ? current.filter((h) => h !== skill)
-      : [...current, skill]
-    setValue('habilidades', next, { shouldValidate: true })
   }
 
   const onSubmit = async (data: FreelancerCadastroData) => {
@@ -132,7 +118,6 @@ export default function CadastroPage() {
             tipo: 'freelancer',
             celular: stripPhone(data.celular),
             cpf: stripCpf(data.cpf),
-            habilidades: data.habilidades,
           },
         },
       })
@@ -219,26 +204,6 @@ export default function CadastroPage() {
               onChange={handleCelularChange}
               errorMessage={errors.celular?.message}
             />
-
-            <div className="space-y-2">
-              <p className="text-[13px] font-semibold text-qe-gray-700">Suas habilidades</p>
-              <div className="flex flex-wrap gap-2">
-                {FREELANCER_HABILIDADES.map((skill) => (
-                  <Chip
-                    key={skill}
-                    label={skill}
-                    variant="skill"
-                    selected={habilidades.includes(skill)}
-                    onClick={() => toggleHabilidade(skill)}
-                  />
-                ))}
-              </div>
-              {freelancerErrors.habilidades?.message && (
-                <p className="text-[12px] text-qe-error" role="alert">
-                  {freelancerErrors.habilidades.message}
-                </p>
-              )}
-            </div>
 
             <div className="space-y-2">
               <div className="relative">

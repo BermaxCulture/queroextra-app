@@ -9,10 +9,8 @@ import {
   EmptyState,
   useToast,
   SkeletonCard,
-  Tabs,
   ResponsiveSheet,
 } from '@/components/ui'
-import type { TabItem } from '@/components/ui'
 import {
   Briefcase,
   MapPin,
@@ -52,14 +50,15 @@ interface Application {
   } | null
 }
 
-type TabStatus = 'pendente' | 'aprovado' | 'em_andamento' | 'concluido'
+// Status mostrados no feed único de "Meus Extras" (todos, menos os cancelados,
+// que o cancelamento remove de vez). O status aparece na tag de cada card.
+const STATUS_VISIVEIS = ['pendente', 'aprovado', 'em_andamento', 'concluido', 'rejeitado']
 
 export default function MeusExtrasPage() {
   const { freelancer, profile } = useAuth()
   const { showToast } = useToast()
   const navigate = useNavigate()
 
-  const [activeTab, setActiveTab] = React.useState<TabStatus>('pendente')
   const [applications, setApplications] = React.useState<Application[]>([])
   const [loading, setLoading] = React.useState(true)
 
@@ -125,7 +124,7 @@ export default function MeusExtrasPage() {
           )
         `)
         .eq('freelancer_id', freelancer.id)
-        .eq('status', activeTab)
+        .in('status', STATUS_VISIVEIS)
         .order('created_at', { ascending: false })
 
       if (error) throw error
@@ -137,7 +136,7 @@ export default function MeusExtrasPage() {
     } finally {
       setLoading(false)
     }
-  }, [freelancer, activeTab, showToast])
+  }, [freelancer, showToast])
 
   React.useEffect(() => {
     fetchApplications()
@@ -221,26 +220,6 @@ export default function MeusExtrasPage() {
     }
   }
 
-  const getEmptyStateMessage = (status: TabStatus) => {
-    switch (status) {
-      case 'aprovado':
-        return 'Não há extras confirmados no momento.'
-      case 'em_andamento':
-        return 'Não há extras em andamento no momento.'
-      case 'concluido':
-        return 'Não há extras finalizados no momento.'
-      default:
-        return 'Não há extras pendentes no momento.'
-    }
-  }
-
-  const tabs: TabItem[] = [
-    { label: 'Pendentes', value: 'pendente' },
-    { label: 'Confirmados', value: 'aprovado' },
-    { label: 'Em andamento', value: 'em_andamento' },
-    { label: 'Finalizados', value: 'concluido' },
-  ]
-
   return (
     <div className="pb-24 lg:pb-8 bg-qe-bg-page min-h-screen">
       {/* Header Fixo */}
@@ -309,8 +288,6 @@ export default function MeusExtrasPage() {
           </div>
         )}
 
-        <Tabs tabs={tabs} activeTab={activeTab} onChange={(v) => setActiveTab(v as TabStatus)} />
-
         {/* Listagem */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
@@ -322,13 +299,11 @@ export default function MeusExtrasPage() {
             <EmptyState
               icon={<Sparkles className="w-12 h-12 text-qe-gray-300" />}
               title="Nada por aqui"
-              description={getEmptyStateMessage(activeTab)}
+              description="Você ainda não tem extras. Explore as vagas e candidate-se."
               action={
-                activeTab === 'pendente' && (
-                  <Button variant="primary" onClick={() => navigate('/extras/explorar')}>
-                    Explorar Extras
-                  </Button>
-                )
+                <Button variant="primary" onClick={() => navigate('/extras/explorar')}>
+                  Explorar Extras
+                </Button>
               }
             />
           </div>

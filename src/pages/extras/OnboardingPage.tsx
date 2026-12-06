@@ -18,7 +18,6 @@ import {
   Copy,
   Check,
   FileText,
-  HelpCircle,
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Input, Button, Select, useToast, Modal } from '@/components/ui'
@@ -43,9 +42,7 @@ const financialSchema = z.object({
     .regex(/^\d{2}-\d{2}-\d{4}$/, 'Data inválida. Use o formato DD-MM-AAAA'),
   nome_mae: z.string().min(3, 'Nome da mãe obrigatório'),
   faixa_renda: z.string().min(1, 'Selecione sua faixa de renda'),
-  ocupacao: z.string().min(1, 'Selecione sua ocupação'),
   faixa_patrimonio: z.string().min(1, 'Selecione sua faixa patrimonial'),
-  pessoa_politicamente_exposta: z.boolean().optional(),
   pix_key_type: z.enum(['cpf', 'telefone', 'email', 'chave_aleatoria'], {
     error: 'Selecione o tipo de chave PIX',
   }),
@@ -74,56 +71,51 @@ type FinancialData = z.infer<typeof financialSchema>
 
 // ─── Select options ──────────────────────────────────────────────────────────
 
+// Subfaixas de renda realistas para o público (food service), mostradas ao
+// usuário. Cada uma é traduzida para o código que a ValidaPay aceita (DINP01..05)
+// no momento do envio (ver RENDA_TO_VALIDAPAY + handleFinancialNext).
 const RENDA_OPTIONS = [
-  { value: 'DINP01', label: 'Até R$ 5.000' },
-  { value: 'DINP02', label: 'R$ 5.001 a R$ 10.000' },
-  { value: 'DINP03', label: 'R$ 10.001 a R$ 30.000' },
-  { value: 'DINP04', label: 'R$ 30.001 a R$ 100.000' },
-  { value: 'DINP05', label: 'Acima de R$ 100.000' },
+  { value: 'ate_1500', label: 'Até R$ 1.500' },
+  { value: 'de_1500_3000', label: 'R$ 1.500 a R$ 3.000' },
+  { value: 'de_3000_5000', label: 'R$ 3.000 a R$ 5.000' },
+  { value: 'de_5000_10000', label: 'R$ 5.000 a R$ 10.000' },
+  { value: 'acima_10000', label: 'Mais de R$ 10.000' },
 ]
 
-const OCUPACAO_OPTIONS = [
-  { value: 'ONP01', label: 'Administrador / Gerente' },
-  { value: 'ONP02', label: 'Vendedor / Representante Comercial' },
-  { value: 'ONP03', label: 'Analista de RH / Assistente de Pessoal' },
-  { value: 'ONP04', label: 'Analista Financeiro / Contador' },
-  { value: 'ONP05', label: 'Desenvolvedor / Analista de Sistemas' },
-  { value: 'ONP06', label: 'Profissional de Marketing / Publicitário' },
-  { value: 'ONP07', label: 'Médico / Dentista / Enfermeiro' },
-  { value: 'ONP08', label: 'Professor / Educador' },
-  { value: 'ONP09', label: 'Engenheiro (em qualquer área)' },
-  { value: 'ONP10', label: 'Advogado / Jurista' },
-  { value: 'ONP11', label: 'Auxiliar de Serviços Gerais / Faxineiro' },
-  { value: 'ONP12', label: 'Pedreiro / Servente / Mestre de Obras' },
-  { value: 'ONP13', label: 'Motorista / Entregador / Logístico' },
-  { value: 'ONP14', label: 'Recepcionista / Operador de Caixa' },
-  { value: 'ONP15', label: 'Técnico (Eletricidade, Mecânica, etc.)' },
-  { value: 'ONP16', label: 'Designer Gráfico / Artista' },
-  { value: 'ONP17', label: 'Operador de Máquinas / Montador' },
-  { value: 'ONP18', label: 'Consultor / Autônomo' },
-  { value: 'ONP19', label: 'Cabeleireiro / Manicure / Esteticista' },
-  { value: 'ONP20', label: 'Vigilante / Agente de Segurança' },
-  { value: 'ONP21', label: 'Trabalhador Agropecuário / Agrônomo' },
-  { value: 'ONP22', label: 'Agente de Viagens / Hoteleiro' },
-  { value: 'ONP23', label: 'Jornalista / Relações Públicas' },
-  { value: 'ONP24', label: 'Psicólogo / Terapeuta' },
-  { value: 'ONP25', label: 'Servidor Público' },
-  { value: 'ONP26', label: 'Pesquisador / Cientista' },
-  { value: 'ONP27', label: 'Artesão / MEI' },
-  { value: 'ONP28', label: 'Aposentado / Reformado' },
-  { value: 'ONP29', label: 'Estudante (Sem Renda Própria)' },
-  { value: 'ONP30', label: 'Autônomo' },
-  { value: 'ONP31', label: 'Outros' },
-  { value: 'ONP32', label: 'Arquiteto(a)' },
-]
+// Nossa subfaixa → código de renda mensal da ValidaPay (DINP01: até 5k,
+// DINP02: 5k–10k, DINP03: 10k–30k).
+const RENDA_TO_VALIDAPAY: Record<string, string> = {
+  ate_1500: 'DINP01',
+  de_1500_3000: 'DINP01',
+  de_3000_5000: 'DINP01',
+  de_5000_10000: 'DINP02',
+  acima_10000: 'DINP03',
+}
 
+// Ocupação não é mais perguntada ao usuário — enviamos sempre 'ONP31' (Outros)
+// para a ValidaPay (ver OCUPACAO_FIXA + handleFinancialNext).
+const OCUPACAO_FIXA = 'ONP31'
+
+// Subfaixas de patrimônio realistas para o público, mostradas ao usuário. Cada
+// uma é traduzida para o código que a ValidaPay aceita (NWNP01..05) no envio
+// (ver PATRIMONIO_TO_VALIDAPAY + handleFinancialNext).
 const PATRIMONIO_OPTIONS = [
-  { value: 'NWNP01', label: 'Até R$ 50.000' },
-  { value: 'NWNP02', label: 'R$ 50.001 a R$ 200.000' },
-  { value: 'NWNP03', label: 'R$ 200.001 a R$ 1.000.000' },
-  { value: 'NWNP04', label: 'R$ 1.000.001 a R$ 5.000.000' },
-  { value: 'NWNP05', label: 'Acima de R$ 5.000.000' },
+  { value: 'ate_5000', label: 'Até R$ 5.000' },
+  { value: 'de_5000_20000', label: 'R$ 5.000 a R$ 20.000' },
+  { value: 'de_20000_50000', label: 'R$ 20.000 a R$ 50.000' },
+  { value: 'de_50000_200000', label: 'R$ 50.000 a R$ 200.000' },
+  { value: 'acima_200000', label: 'Mais de R$ 200.000' },
 ]
+
+// Nossa subfaixa → código de patrimônio da ValidaPay (NWNP01: até 50k,
+// NWNP02: 50k–200k, NWNP03: 200k–1M).
+const PATRIMONIO_TO_VALIDAPAY: Record<string, string> = {
+  ate_5000: 'NWNP01',
+  de_5000_20000: 'NWNP01',
+  de_20000_50000: 'NWNP01',
+  de_50000_200000: 'NWNP02',
+  acima_200000: 'NWNP03',
+}
 
 const PIX_KEY_TYPES = [
   { value: 'cpf', label: 'CPF' },
@@ -289,46 +281,6 @@ function StepEndereco({ onNext }: { onNext: (data: AddressData) => void }) {
   )
 }
 
-// ─── Tooltip PEP ─────────────────────────────────────────────────────────────
-
-function PepTooltip() {
-  const [visible, setVisible] = useState(false)
-
-  return (
-    <div className="relative inline-flex" onClick={(e) => e.preventDefault()}>
-      <button
-        type="button"
-        onMouseEnter={() => setVisible(true)}
-        onMouseLeave={() => setVisible(false)}
-        onFocus={() => setVisible(true)}
-        onBlur={() => setVisible(false)}
-        onClick={() => setVisible((v) => !v)}
-        className="text-qe-gray-400 hover:text-qe-gray-600 transition-colors"
-        aria-label="O que é PEP?"
-      >
-        <HelpCircle size={14} />
-      </button>
-
-      {visible && (
-        <div className="absolute bottom-full right-0 mb-2 z-50 w-[210px]">
-          <div className="bg-qe-gray-900 text-white text-[12px] leading-relaxed rounded-qe-md px-3 py-2.5 shadow-qe-lg">
-            <p className="font-semibold mb-1">O que é PEP?</p>
-            <p>
-              Pessoa Politicamente Exposta é quem ocupa ou ocupou nos últimos 5 anos
-              cargo público relevante — como político, juiz, militar de alta patente
-              ou diretor de empresa estatal.
-            </p>
-          </div>
-          {/* Setinha alinhada à direita */}
-          <div className="flex justify-end pr-1.5">
-            <div className="w-2 h-2 bg-qe-gray-900 rotate-45 -mt-1" />
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ─── Step 2: Dados financeiros + Chave PIX ───────────────────────────────────
 
 function StepFinanceiro({
@@ -348,13 +300,11 @@ function StepFinanceiro({
     formState: { errors },
   } = useForm<FinancialData>({
     resolver: zodResolver(financialSchema),
-    defaultValues: { pessoa_politicamente_exposta: false, pix_key_type: 'cpf' },
+    defaultValues: { pix_key_type: 'cpf' },
   })
 
   const faixaRenda = watch('faixa_renda') ?? ''
-  const ocupacao = watch('ocupacao') ?? ''
   const faixaPatrimonio = watch('faixa_patrimonio') ?? ''
-  const ppe = watch('pessoa_politicamente_exposta') ?? false
   const pixKeyType = watch('pix_key_type') ?? 'cpf'
 
   const handleNascimentoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -412,15 +362,6 @@ function StepFinanceiro({
         errorMessage={errors.faixa_renda?.message}
       />
       <Select
-        label="Ocupação"
-        placeholder="Selecione..."
-        searchable
-        options={OCUPACAO_OPTIONS}
-        value={ocupacao}
-        onChange={(val) => setValue('ocupacao', val, { shouldValidate: true })}
-        errorMessage={errors.ocupacao?.message}
-      />
-      <Select
         label="Faixa Patrimonial"
         placeholder="Selecione..."
         options={PATRIMONIO_OPTIONS}
@@ -428,21 +369,6 @@ function StepFinanceiro({
         onChange={(val) => setValue('faixa_patrimonio', val, { shouldValidate: true })}
         errorMessage={errors.faixa_patrimonio?.message}
       />
-
-      <label className="flex items-start gap-3 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={ppe}
-          onChange={(e) => setValue('pessoa_politicamente_exposta', e.target.checked)}
-          className="mt-1 h-4 w-4 rounded border-qe-gray-300 accent-qe-yellow"
-        />
-        <div className="flex items-center gap-1.5">
-          <span className="text-[13px] text-qe-gray-600 leading-snug">
-            Sou Pessoa Politicamente Exposta (PEP)
-          </span>
-          <PepTooltip />
-        </div>
-      </label>
 
       {/* Separador visual */}
       <div className="border-t border-qe-gray-100 pt-3">
@@ -899,11 +825,10 @@ export default function OnboardingModal() {
   const [open, setOpen] = useState(false)
   const [retrying, setRetrying] = useState(false)
 
-  useEffect(() => {
-    if (freelancer?.validapay_onboarding_status === null) {
-      setOpen(true)
-    }
-  }, [freelancer?.validapay_onboarding_status])
+  // O onboarding (conta de repasse) NÃO bloqueia mais a entrada. Quando a conta
+  // ainda não existe (status null), em vez de abrir o modal por cima de tudo,
+  // mostramos o mini-badge flutuante (abaixo) — o freelancer navega livremente e
+  // completa o cadastro quando quiser, ou quando o botão de candidatura pedir.
   const [step, setStep] = useState(1)
   const [addressData, setAddressData] = useState<AddressData | null>(null)
   const [urlDocumentscopy, setUrlDocumentscopy] = useState<string | null>(null)
@@ -990,11 +915,38 @@ export default function OnboardingModal() {
         ? `+55${data.pix_key.replace(/\D/g, '')}`
         : data.pix_key
 
+      // Traduz as subfaixas realistas (nosso lado) para os códigos que a
+      // ValidaPay aceita antes de enviar ao backend.
+      const faixaRendaValidaPay = RENDA_TO_VALIDAPAY[data.faixa_renda] ?? data.faixa_renda
+      const faixaPatrimonioValidaPay =
+        PATRIMONIO_TO_VALIDAPAY[data.faixa_patrimonio] ?? data.faixa_patrimonio
+
       const { data: result, error } = await supabase.functions.invoke('create-subaccount', {
-        body: { ...addressData, ...data, pix_key: pixKey },
+        body: {
+          ...addressData,
+          ...data,
+          faixa_renda: faixaRendaValidaPay,
+          faixa_patrimonio: faixaPatrimonioValidaPay,
+          // Ocupação e PEP não são mais perguntadas: enviamos fixo.
+          ocupacao: OCUPACAO_FIXA,
+          pessoa_politicamente_exposta: false,
+          pix_key: pixKey,
+        },
       })
 
-      if (error) throw error
+      if (error) {
+        // O supabase-js devolve só "Edge Function returned a non-2xx status"
+        // e esconde o corpo da resposta. Lê o corpo (error.context é a Response)
+        // para mostrar o erro real da ValidaPay / do backend.
+        let detail = error.message
+        try {
+          const body = await (error as any)?.context?.json?.()
+          detail = body?.details ?? body?.error ?? detail
+        } catch {
+          /* corpo não é JSON — mantém a mensagem padrão */
+        }
+        throw new Error(detail)
+      }
       if (!result?.ok) throw new Error(result?.error ?? 'Erro ao criar subconta')
 
       setUrlDocumentscopy(result.urlDocumentscopy ?? null)

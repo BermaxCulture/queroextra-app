@@ -23,6 +23,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { JOB_CATEGORIES, JOB_TAGS, BRAZIL_STATES } from './jobConstants'
+import { buscarCep, geocodeEndereco, formatCep } from '@/lib/endereco'
 
 const VALOR_MINIMO_PADRAO = 50
 const VALOR_MINIMO_TESTE = 1
@@ -34,9 +35,13 @@ function buildJobSchema(valorMinimo: number) {
       .min(5, 'O título deve ter pelo menos 5 caracteres')
       .max(80, 'O título deve ter no máximo 80 caracteres'),
     categoria: z.string().min(1, 'Selecione uma categoria'),
+    cep: z
+      .string()
+      .refine((v) => v.replace(/\D/g, '').length === 8, 'Informe um CEP válido'),
     estado: z.string().min(2, 'Selecione o estado'),
     cidade: z.string().min(2, 'Informe a cidade'),
-    local: z.string().min(5, 'Informe o endereço completo do local'),
+    local: z.string().min(5, 'Informe o endereço (rua e bairro)'),
+    numero: z.string().optional(),
     valor: z.coerce.number().min(valorMinimo, `O valor mínimo do turno é R$ ${valorMinimo.toFixed(2).replace('.', ',')}`),
     data_inicio: z.string().min(1, 'Informe a data e hora de início'),
     data_fim: z.string().min(1, 'Informe a data e hora de término'),
@@ -110,15 +115,18 @@ export default function NovaVaga() {
     setValue,
     watch,
     control,
+    reset,
     formState: { errors },
   } = useForm<JobFormData>({
     resolver: zodResolver(jobSchema) as any,
     defaultValues: {
       titulo: '',
       categoria: '',
+      cep: '',
       estado: '',
       cidade: '',
       local: '',
+      numero: '',
       valor: 50,
       data_inicio: '',
       data_fim: '',
@@ -127,6 +135,48 @@ export default function NovaVaga() {
       urgente: searchParams.get('urgent') === 'true',
     },
   })
+
+  // Coordenadas geocodificadas do CEP/endereço — alimentam o mapa de vagas.
+  const [lat, setLat] = React.useState<number | null>(null)
+  const [lng, setLng] = React.useState<number | null>(null)
+  const [loadingCep, setLoadingCep] = React.useState(false)
+
+  const cepValue = watch('cep')
+
+  const handleCepChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setValue('cep', formatCep(e.target.value), { shouldValidate: true })
+  }
+
+  const handleCepBlur = async () => {
+    const raw = (cepValue ?? '').replace(/\D/g, '')
+    if (raw.length !== 8) return
+    setLoadingCep(true)
+    try {
+      const end = await buscarCep(raw)
+      if (!end) {
+        showToast('CEP não encontrado. Confira o número digitado.', 'info')
+        return
+      }
+      setValue('estado', end.estado, { shouldValidate: true })
+      setValue('cidade', end.cidade, { shouldValidate: true })
+      // Endereço = rua e bairro (o número fica no campo ao lado, manual).
+      const enderecoBase = [end.logradouro, end.bairro].filter(Boolean).join(' - ')
+      setValue('local', enderecoBase, { shouldValidate: true })
+
+      const geo = await geocodeEndereco(
+        [end.logradouro, end.cidade, end.estado, raw].filter(Boolean).join(', ')
+      )
+      if (geo) {
+        setLat(geo.lat)
+        setLng(geo.lng)
+      } else {
+        setLat(null)
+        setLng(null)
+      }
+    } finally {
+      setLoadingCep(false)
+    }
+  }
 
   const watchUrgent = watch('urgente')
   const watchInicio = watch('data_inicio')
@@ -161,6 +211,56 @@ export default function NovaVaga() {
   React.useEffect(() => {
     checkJobLimit()
   }, [checkJobLimit])
+
+  // Duplicação: pré-preenche o formulário com os dados de uma vaga existente.
+  // As datas ficam em branco de propósito, para a empresa definir o novo turno.
+  const duplicarId = searchParams.get('duplicar')
+  React.useEffect(() => {
+    if (!duplicarId || !company?.id) return
+    let cancelado = false
+    ;(async () => {
+      const { data, error } = await supabase
+        .from('jobs')
+        .select(
+          'titulo, categoria, cep, estado, cidade, local, numero, valor, descricao, beneficios, urgente, tags, latitude, longitude'
+        )
+        .eq('id', duplicarId)
+        .eq('company_id', company.id)
+        .maybeSingle()
+      if (cancelado || error || !data) return
+
+      // O número é guardado no fim de `local`; remove para não duplicar ao recompor.
+      let enderecoBase = data.local ?? ''
+      if (data.numero && enderecoBase.endsWith(`, ${data.numero}`)) {
+        enderecoBase = enderecoBase.slice(0, enderecoBase.length - `, ${data.numero}`.length)
+      }
+
+      reset({
+        titulo: data.titulo ?? '',
+        categoria: data.categoria ?? '',
+        cep: data.cep ? formatCep(data.cep) : '',
+        estado: data.estado ?? '',
+        cidade: data.cidade ?? '',
+        local: enderecoBase,
+        numero: data.numero ?? '',
+        valor: Number(data.valor) || valorMinimo,
+        data_inicio: '',
+        data_fim: '',
+        descricao: data.descricao ?? '',
+        beneficios: data.beneficios ?? '',
+        urgente: data.urgente ?? false,
+      })
+      setSelectedTags(Array.isArray(data.tags) ? data.tags : [])
+      if (data.latitude != null && data.longitude != null) {
+        setLat(data.latitude)
+        setLng(data.longitude)
+      }
+      showToast('Vaga duplicada. Defina a nova data e publique.', 'info')
+    })()
+    return () => {
+      cancelado = true
+    }
+  }, [duplicarId, company?.id, reset, valorMinimo, showToast])
 
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) =>
@@ -198,9 +298,13 @@ export default function NovaVaga() {
         company_id: company.id,
         titulo: data.titulo,
         categoria: data.categoria,
+        cep: data.cep.replace(/\D/g, ''),
         estado: data.estado,
         cidade: data.cidade,
-        local: data.local,
+        local: data.numero ? `${data.local}, ${data.numero}` : data.local,
+        numero: data.numero || null,
+        latitude: lat,
+        longitude: lng,
         valor: data.valor,
         data_inicio: new Date(data.data_inicio).toISOString(),
         data_fim: new Date(data.data_fim).toISOString(),
@@ -239,9 +343,13 @@ export default function NovaVaga() {
 
       {/* Título */}
       <div>
-        <h1 className="text-h1 font-bold text-qe-gray-900">Publicar Nova Vaga</h1>
+        <h1 className="text-h1 font-bold text-qe-gray-900">
+          {duplicarId ? 'Duplicar Vaga' : 'Publicar Nova Vaga'}
+        </h1>
         <p className="text-[14px] text-qe-gray-500 mt-1">
-          Preencha as informações para recrutar profissionais extras qualificados.
+          {duplicarId
+            ? 'Revise os dados copiados e defina a nova data do turno.'
+            : 'Preencha as informações para recrutar profissionais extras qualificados.'}
         </p>
       </div>
 
@@ -271,7 +379,24 @@ export default function NovaVaga() {
           )}
         />
 
-        {/* Estado e Cidade */}
+        {/* CEP — preenche endereço, cidade e estado automaticamente */}
+        <Input
+          label="CEP do Local"
+          placeholder="00000-000"
+          inputMode="numeric"
+          icon={<MapPin size={18} />}
+          {...register('cep')}
+          onChange={handleCepChange}
+          onBlur={handleCepBlur}
+          helperText={
+            loadingCep
+              ? 'Buscando endereço...'
+              : 'Digite o CEP para preencher o endereço automaticamente.'
+          }
+          errorMessage={errors.cep?.message}
+        />
+
+        {/* Estado e Cidade (preenchidos pelo CEP) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Controller
             name="estado"
@@ -290,21 +415,35 @@ export default function NovaVaga() {
           />
           <Input
             label="Cidade"
-            placeholder="Ex: São Paulo"
+            placeholder="Preenchida pelo CEP"
             icon={<MapPin size={18} />}
             errorMessage={errors.cidade?.message}
             {...register('cidade')}
           />
         </div>
 
-        {/* Endereço */}
-        <Input
-          label="Endereço Completo do Local"
-          placeholder="Rua, número, bairro — Cidade/UF"
-          icon={<MapPin size={18} />}
-          errorMessage={errors.local?.message}
-          {...register('local')}
-        />
+        {/* Endereço (rua e bairro) + Número manual */}
+        <div className="grid grid-cols-1 md:grid-cols-[1fr_130px] gap-4">
+          <Input
+            label="Endereço (rua e bairro)"
+            placeholder="Preenchido pelo CEP"
+            icon={<MapPin size={18} />}
+            errorMessage={errors.local?.message}
+            {...register('local')}
+          />
+          <Input
+            label="Número"
+            placeholder="Ex: 356"
+            inputMode="numeric"
+            errorMessage={errors.numero?.message}
+            {...register('numero')}
+          />
+        </div>
+        {lat !== null && (
+          <p className="text-[12px] text-qe-success -mt-3 flex items-center gap-1.5">
+            <MapPin size={13} /> Localização marcada para o mapa de vagas.
+          </p>
+        )}
 
         {/* Valor do Turno */}
         <Input

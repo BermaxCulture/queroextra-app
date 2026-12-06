@@ -9,6 +9,14 @@ interface Profile {
   tipo: 'freelancer' | 'empresa' | 'admin'
   status: string
   avatar_url?: string | null
+  celular?: string | null
+  cep?: string | null
+  rua?: string | null
+  numero?: string | null
+  complemento?: string | null
+  bairro?: string | null
+  cidade?: string | null
+  estado?: string | null
 }
 
 export interface Company {
@@ -26,6 +34,13 @@ export interface Freelancer {
   profile_id: string
   cpf: string | null
   habilidades: string[] | null
+  habilidades_outros: string | null
+  anos_experiencia: string | null
+  valor_hora: number | null
+  raio_km: number | null
+  latitude: number | null
+  longitude: number | null
+  perfil_completo_at: string | null
   validapay_onboarding_status: 'em_analise' | 'aprovado' | 'rejeitado' | null
   validapay_form_id: string | null
   validapay_url_documentscopy: string | null

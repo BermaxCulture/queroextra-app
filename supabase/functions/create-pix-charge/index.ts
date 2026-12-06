@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
       .select(`
         id, status,
         jobs ( id, titulo, valor, company_id ),
-        freelancers ( id, validapay_account_number, validapay_onboarding_status )
+        freelancers ( id )
       `)
       .eq('id', application_id)
       .single()
@@ -130,10 +130,11 @@ Deno.serve(async (req) => {
       return json({ error: 'Acesso negado: esta candidatura não pertence à sua empresa' }, 403)
     }
 
-    // Valida que o freelancer tem subconta aprovada
-    if (freelancer.validapay_onboarding_status !== 'aprovado' || !freelancer.validapay_account_number) {
-      return json({ error: 'Freelancer não possui conta Valida Pay aprovada' }, 422)
-    }
+    // Modelo de repasse manual: a cobrança NÃO usa split nem subconta do
+    // freelancer (onboarding PF indisponível na ValidaPay). O valor cai inteiro
+    // na conta master da plataforma e o repasse ao freelancer é feito depois,
+    // manualmente pelo admin, a partir desse saldo. Por isso o freelancer não
+    // precisa mais de conta ValidaPay aprovada para a empresa gerar a cobrança.
 
     // A taxa fixa da plataforma é somada EM CIMA do valor da vaga: a empresa
     // paga valorVaga + taxaPlataforma, e o freelancer recebe o valor da vaga
@@ -159,24 +160,16 @@ Deno.serve(async (req) => {
     }
     if (profile.celular) customer.phone = formatPhone(profile.celular)
 
-    // Endpoint dedicado de "cobrança imediata com split": cria o QR Code na
-    // conta master da plataforma e faz o split pra conta ValidaPay do
-    // freelancer. O endpoint genérico /v1/charges aceitava accountNumber de
-    // split inválido sem erro nenhum (split silenciosamente não aplicado);
-    // este valida de verdade e rejeita split pra conta inexistente.
+    // Cobrança imediata (PIX) na conta master da plataforma, SEM split: o valor
+    // cai inteiro na master e o repasse ao freelancer é feito manualmente depois
+    // (ver comentário acima). O split exigia uma subconta ValidaPay aprovada do
+    // freelancer, que o onboarding PF não cria mais.
     const res = await validaPayFetch('/v1/charges/pix', {
       method: 'POST',
       body: JSON.stringify({
         amount: valorCobranca,
         title: `Pagamento - ${job.titulo}`,
         customer,
-        split: [
-          {
-            type: 'fixed',
-            accountNumber: freelancer.validapay_account_number,
-            amount: valorVaga,
-          },
-        ],
         metadata: {
           applicationId: application_id,
           jobId: job.id,

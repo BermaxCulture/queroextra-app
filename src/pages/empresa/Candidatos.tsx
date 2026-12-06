@@ -23,7 +23,7 @@ export default function Candidatos() {
         </p>
       </div>
 
-      <CandidatosTab tabParamName="tab" />
+      <CandidatosTab />
     </div>
   )
 }
