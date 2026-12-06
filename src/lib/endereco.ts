@@ -52,3 +52,29 @@ export function formatCep(value: string): string {
   const raw = value.replace(/\D/g, '').slice(0, 8)
   return raw.length > 5 ? `${raw.slice(0, 5)}-${raw.slice(5)}` : raw
 }
+
+/**
+ * Distância em km entre dois pontos (fórmula de Haversine). Usada para ordenar
+ * vagas por proximidade e filtrar pelo raio do freelancer.
+ */
+export function distanciaKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (g: number) => (g * Math.PI) / 180
+  const R = 6371 // raio da Terra em km
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(a))
+}
+
+/** Formata uma distância em km para exibição (ex: "2,5 km" ou "800 m"). */
+export function formatDistancia(km: number): string {
+  if (km < 1) return `${Math.round(km * 1000)} m`
+  return `${km.toFixed(1).replace('.', ',')} km`
+}
