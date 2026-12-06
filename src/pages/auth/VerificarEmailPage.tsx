@@ -57,7 +57,11 @@ export default function VerificarEmailPage() {
           await createEmpresaRecords(data.user.id, pending)
           sessionStorage.removeItem('qe_pending_empresa')
         }
-        navigate('/cadastro/empresa/documentos', { replace: true })
+        // Recarrega a app para o contexto buscar a empresa recem criada ja
+        // aprovada, evitando a corrida com o SIGNED_IN (que poderia buscar a
+        // empresa antes de ela existir e travar o guard numa tela de loading).
+        window.location.assign('/empresa')
+        return
       } else {
         showToast('E-mail confirmado! Bem-vindo(a) à QueroExtra.', 'success')
         navigate('/extras', { replace: true })

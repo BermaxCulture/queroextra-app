@@ -11,7 +11,7 @@ import { supabase } from '@/lib/supabase'
 type Transaction = {
   id: string
   valor_liquido: number
-  status: 'pendente' | 'retido' | 'liberado' | 'sacado' | 'estornado'
+  status: 'pendente' | 'retido' | 'liberado' | 'em_saque' | 'sacado' | 'estornado'
   em_disputa: boolean
   created_at: string
   jobs?: { titulo: string }
@@ -322,6 +322,7 @@ export function CarteirePage() {
       case 'pendente': return { label: 'Aguardando Pagamento', color: 'text-gray-500', icon: <Clock size={14} className="text-gray-400" /> }
       case 'retido':   return { label: 'A Liberar (pós-checkout)', color: 'text-amber-600', icon: <Clock size={14} className="text-amber-500" /> }
       case 'liberado': return { label: 'Disponível para Saque', color: 'text-green-600', icon: <CheckCircle size={14} className="text-green-500" /> }
+      case 'em_saque': return { label: 'Saque em processamento', color: 'text-blue-600', icon: <Clock size={14} className="text-blue-500" /> }
       case 'sacado':   return { label: 'Sacado', color: 'text-blue-500', icon: <ArrowUpRight size={14} className="text-blue-500" /> }
       case 'estornado': return { label: 'Estornado', color: 'text-red-500', icon: <AlertCircle size={14} className="text-red-500" /> }
       default:         return { label: status, color: 'text-gray-500', icon: <Clock size={14} /> }
@@ -488,7 +489,7 @@ export function CarteirePage() {
                         </span>
                       )}
                     </div>
-                    <span className={`ml-4 font-semibold text-sm ${tx.status === 'sacado' ? 'text-gray-500' : 'text-green-600'}`}>
+                    <span className={`ml-4 font-semibold text-sm ${tx.status === 'sacado' || tx.status === 'em_saque' ? 'text-gray-500' : 'text-green-600'}`}>
                       {formatCurrency(Number(tx.valor_liquido))}
                     </span>
                   </div>
@@ -579,7 +580,7 @@ export function CarteirePage() {
       <ResponsiveSheet open={isConfigOpen} onClose={() => setIsConfigOpen(false)} title="Configurar Chave PIX">
         <div className="p-4 space-y-5">
           <p className="text-sm text-gray-600">
-            Esta chave será usada para todos os saques. Certifique-se de que a conta está em <strong>seu nome</strong> — a ValidaPay valida a titularidade.
+            Esta chave será usada para todos os saques. Certifique-se de que a conta está em <strong>seu nome</strong> e de que a chave está correta: é para ela que o repasse será enviado.
           </p>
 
           <Select

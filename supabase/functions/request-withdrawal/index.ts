@@ -1,11 +1,17 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { validaPayFetch } from '../_shared/validapay.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// Modelo de repasse manual (Path C): o freelancer NAO tem subconta ValidaPay
+// (o onboarding PF esta indisponivel). O dinheiro das vagas fica na conta
+// master da plataforma. Quando o freelancer pede saque, nao chamamos nenhuma
+// API de transferencia: reservamos o saldo liberado (status em_saque) e
+// criamos um pedido na fila de repasses (withdrawal_requests). O admin paga a
+// chave PIX manualmente e marca como pago no painel, o que libera as
+// transacoes para 'sacado' (RPC admin_pay_withdrawal).
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -44,23 +50,17 @@ Deno.serve(async (req) => {
     // Busca o freelancer vinculado ao usuário autenticado
     const { data: freelancer } = await supabase
       .from('freelancers')
-      .select('id, cpf, pix_key, pix_key_type, validapay_account_number')
+      .select('id, cpf, pix_key, pix_key_type')
       .eq('profile_id', user.id)
       .single()
 
     if (!freelancer) return json({ error: 'Perfil de freelancer não encontrado' }, 404)
 
-    // Validações básicas da conta Valida Pay e Chave PIX
-    if (!freelancer.validapay_account_number) {
-      return json({ error: 'Você não possui uma conta de pagamentos configurada' }, 422)
-    }
-
+    // Para o repasse manual o admin precisa saber PARA ONDE pagar: chave PIX,
+    // tipo da chave e CPF do titular. Sem isso, nao da pra criar o pedido.
     if (!freelancer.pix_key || !freelancer.pix_key_type || !freelancer.cpf) {
       return json({ error: 'Chave PIX ou CPF não configurados. Atualize suas informações de pagamento.' }, 422)
     }
-
-    // Limpa o CPF apenas para os números, conforme esperado por algumas APIs
-    const cleanCpf = freelancer.cpf.replace(/\D/g, '')
 
     // Buscar aplicações do freelancer
     const { data: applications } = await supabase
@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
     // vamos consumi-las em ordem (FIFO) pra cobrir o valor solicitado.
     const { data: transactions } = await supabase
       .from('transactions')
-      .select('id, valor_liquido')
+      .select('id, valor_liquido, is_test')
       .in('application_id', applicationIds)
       .eq('status', 'liberado')
       .order('created_at', { ascending: true })
@@ -106,10 +106,7 @@ Deno.serve(async (req) => {
     // pra sacar "metade" de uma. Consome transações inteiras (mais antigas
     // primeiro) até cobrir o valor pedido; o total final pode ficar um pouco
     // acima do solicitado se não bater exatamente com a soma disponível, mas
-    // nunca fica abaixo, e a ValidaPay só recebe o valor das transações que
-    // de fato vamos marcar como sacadas — sem essa correspondência exata,
-    // um saque parcial acabava marcando TODAS as transações liberadas como
-    // sacadas mesmo transferindo só uma fração do valor.
+    // nunca fica abaixo.
     const selected: typeof transactions = []
     let totalAmount = 0
     for (const tx of transactions) {
@@ -118,25 +115,23 @@ Deno.serve(async (req) => {
       totalAmount += Number(tx.valor_liquido)
     }
     const transactionIds = selected.map(tx => tx.id)
+    const isTest = selected.every(tx => tx.is_test === true)
 
-    console.log(`[request-withdrawal] Solicitando saque de R$${totalAmount} para PIX ${freelancer.pix_key} (conta ${freelancer.validapay_account_number})`)
+    console.log(`[request-withdrawal] Repasse manual de R$${totalAmount} para PIX ${freelancer.pix_key} (freelancer ${freelancer.id})`)
 
-    // Reserva as transações ANTES de chamar a ValidaPay — só transiciona
-    // quem ainda estiver 'liberado'. É uma trava otimista: se duas
-    // solicitações concorrentes (duplo clique, retry de rede) tentarem
-    // sacar o mesmo saldo, só uma consegue reservar todas as linhas: a
-    // outra vê `reserved.length` menor que o esperado e aborta sem chamar
-    // a ValidaPay, evitando saque duplicado do mesmo dinheiro.
+    // Reserva as transações ANTES de criar o pedido — só transiciona quem
+    // ainda estiver 'liberado'. Trava otimista: se duas solicitações
+    // concorrentes (duplo clique, retry) tentarem sacar o mesmo saldo, só uma
+    // reserva todas as linhas; a outra vê `reserved.length` menor e aborta,
+    // evitando dois pedidos de repasse sobre o mesmo dinheiro.
     const { data: reserved, error: reserveError } = await supabase
       .from('transactions')
-      .update({ status: 'sacado' })
+      .update({ status: 'em_saque' })
       .in('id', transactionIds)
       .eq('status', 'liberado')
       .select('id')
 
     if (reserveError || !reserved || reserved.length !== transactionIds.length) {
-      // Reverte o que conseguiu reservar (caso parcial) — não deixa nada
-      // preso em 'sacado' sem ter de fato chamado a ValidaPay.
       if (reserved && reserved.length > 0) {
         await supabase.from('transactions').update({ status: 'liberado' }).in('id', reserved.map(r => r.id))
       }
@@ -144,44 +139,37 @@ Deno.serve(async (req) => {
       return json({ error: 'Seu saldo mudou nesse instante — tente novamente' }, 409)
     }
 
-    // Mapeia pixKeyType interno para o formato exigido pela Valida Pay (maiúsculo/inglês)
-    const PIX_TYPE_MAP: Record<string, string> = {
-      cpf: 'CPF', telefone: 'PHONE', email: 'EMAIL', chave_aleatoria: 'EVP',
-    }
-    const pixKeyTypeApi = PIX_TYPE_MAP[freelancer.pix_key_type] ?? freelancer.pix_key_type.toUpperCase()
+    // Cria o pedido de repasse na fila do admin, com o snapshot de PARA ONDE
+    // pagar (chave PIX / CPF ficam gravados no pedido, mesmo que o freelancer
+    // mude depois).
+    const { data: request, error: reqError } = await supabase
+      .from('withdrawal_requests')
+      .insert({
+        freelancer_id: freelancer.id,
+        valor: totalAmount,
+        pix_key: freelancer.pix_key,
+        pix_key_type: freelancer.pix_key_type,
+        cpf: freelancer.cpf,
+        transaction_ids: transactionIds,
+        status: 'pendente',
+        is_test: isTest,
+      })
+      .select('id')
+      .single()
 
-    // Chama a Valida Pay para efetuar o saque (transferência do saldo da subconta para o PIX do titular)
-    const res = await validaPayFetch('/v1/wallet/withdraw', {
-      method: 'POST',
-      body: JSON.stringify({
-        amount: totalAmount,
-        pixKey: freelancer.pix_key,
-        pixKeyType: pixKeyTypeApi,
-        documentNumber: cleanCpf,
-        accountId: freelancer.validapay_account_number,
-      }),
-    })
-
-    if (!res.ok) {
-      const errText = await res.text()
-      console.error('[request-withdrawal] ValidaPay error:', errText)
-      // O saque real nunca aconteceu — reverte a reserva pra 'liberado' pra
-      // não deixar o freelancer sem acesso a um dinheiro que não foi pago.
+    if (reqError || !request) {
+      // Não conseguiu registrar o pedido — devolve o saldo reservado pra não
+      // deixar o freelancer sem acesso a um dinheiro que não entrou em fila.
       await supabase.from('transactions').update({ status: 'liberado' }).in('id', transactionIds)
-      return json({ error: `Erro ao solicitar saque na instituição parceira.` }, 502)
+      console.error('[request-withdrawal] Erro ao criar pedido de repasse:', reqError)
+      return json({ error: 'Não foi possível registrar o pedido de saque. Tente novamente.' }, 500)
     }
 
-    const withdrawalData = await res.json()
-
-    // As transações já foram marcadas 'sacado' na reserva acima — nada mais
-    // a atualizar aqui, o que elimina a janela em que o saque real já tinha
-    // sido efetuado mas o banco local ainda achava o saldo 'liberado'
-    // (permitindo saque duplicado do mesmo dinheiro).
     return json({
       success: true,
-      message: 'Saque solicitado com sucesso!',
-      withdrawalId: withdrawalData.withdrawalId,
-      amount: totalAmount
+      message: 'Saque solicitado! O repasse PIX será feito pela equipe em até 1 dia útil.',
+      withdrawalId: request.id,
+      amount: totalAmount,
     })
 
   } catch (error) {

@@ -149,8 +149,7 @@ export default function CadastroEmpresaEtapa1Page() {
   return (
     <AuthPageShell
       title="Dados da empresa"
-      subtitle="Cadastro de empresa — etapa 1 de 2"
-      step={{ current: 1, total: 2 }}
+      subtitle="Cadastro de empresa"
     >
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div className="flex flex-col items-center gap-3">
@@ -246,9 +245,8 @@ export default function CadastroEmpresaEtapa1Page() {
         </div>
 
         <p className="text-[12px] text-qe-gray-500 leading-relaxed">
-          Após confirmar o e-mail, você enviará os documentos na{' '}
-          <strong className="text-qe-gray-700">etapa 2</strong>. Sua conta ficará{' '}
-          <strong className="text-qe-gray-700">pendente</strong> até aprovação do admin.
+          Após confirmar o e-mail, sua conta ficará{' '}
+          <strong className="text-qe-gray-700">pendente</strong> até a aprovação do admin.
         </p>
 
         <Button

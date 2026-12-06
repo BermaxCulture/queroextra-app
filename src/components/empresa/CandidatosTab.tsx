@@ -11,10 +11,8 @@ import {
   useToast,
   EmptyState,
   ResponsiveSheet,
-  Tabs,
   SkeletonCard,
 } from '@/components/ui'
-import type { TabItem } from '@/components/ui'
 import {
   Phone,
   MessageCircle,
@@ -87,14 +85,25 @@ interface Experience {
   } | null
 }
 
-type CandidateTab = 'pendente' | 'aprovado' | 'rejeitado' | 'concluido'
+type CandidateStatus = 'pendente' | 'aprovado' | 'rejeitado' | 'concluido'
 
-const CANDIDATE_TABS: TabItem[] = [
-  { label: 'Pendentes',  value: 'pendente'  },
-  { label: 'Aprovados',  value: 'aprovado'  },
-  { label: 'Recusados',  value: 'rejeitado' },
-  { label: 'Histórico',  value: 'concluido' },
-]
+// Ordem de exibição pedida: aprovado primeiro, depois pendente, recusado e por
+// fim o histórico (concluído). Dentro de cada grupo mantém a ordem da query
+// (mais recentes primeiro).
+const STATUS_ORDER: Record<CandidateStatus, number> = {
+  aprovado: 0,
+  pendente: 1,
+  rejeitado: 2,
+  concluido: 3,
+}
+
+// Chip de status exibido em cada card (o filtro agora vive no próprio card).
+const STATUS_CHIP: Record<CandidateStatus, { label: string; className: string }> = {
+  aprovado:  { label: 'Aprovado',  className: 'bg-qe-success-bg text-[#1A7A47]' },
+  pendente:  { label: 'Pendente',  className: 'bg-qe-warning-bg text-qe-warning' },
+  rejeitado: { label: 'Recusado',  className: 'bg-qe-error-bg text-qe-error' },
+  concluido: { label: 'Concluído', className: 'bg-[#E3F2FD] text-[#1565C0]' },
+}
 
 // ---------------------------------------------------------------------------
 // Props
@@ -105,12 +114,6 @@ interface CandidatosTabProps {
   jobId?: string
   /** Oculta o bloco de informações da vaga no card. */
   hideJobInfo?: boolean
-  /**
-   * Nome do query param usado para controlar a subtab ativa.
-   * Padrão: 'status' → /empresa/candidatos?status=aprovado
-   * Em VagaDetalhe usar 'candidatoStatus' para não conflitar com ?tab=candidatos
-   */
-  tabParamName?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -190,26 +193,14 @@ function PixContactTooltip() {
 export function CandidatosTab({
   jobId,
   hideJobInfo,
-  tabParamName = 'status',
 }: CandidatosTabProps) {
   const { company, profile } = useAuth()
   const { showToast } = useToast()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  // Tab ativa e highlight via URL
-  const activeTab = (searchParams.get(tabParamName) as CandidateTab) || 'pendente'
+  // Highlight via URL (destaca o card recém-aprovado)
   const highlightedId = searchParams.get('highlight')
-
-  const setActiveTab = React.useCallback(
-    (tab: CandidateTab) => {
-      setSearchParams(
-        (prev) => { prev.set(tabParamName, tab); prev.delete('highlight'); return prev },
-        { replace: true }
-      )
-    },
-    [setSearchParams, tabParamName]
-  )
 
   // Remove highlight após 3s
   React.useEffect(() => {
@@ -340,10 +331,11 @@ export function CandidatosTab({
             )
           )
         `)
-        .eq('status', activeTab)
         .order('created_at', { ascending: false })
 
-      // celular NÃO está na query — é buscado via RPC segura apenas quando aprovado
+      // Mostra TODAS as candidaturas da vaga/empresa (sem filtro de status) —
+      // cada card exibe o próprio status. O celular NÃO está na query; é
+      // buscado via RPC segura só para os aprovados.
 
       if (jobId) {
         query = query.eq('job_id', jobId)
@@ -383,28 +375,20 @@ export function CandidatosTab({
           setRatings({})
         }
 
-        // Avaliações pendentes e enviadas: apenas na aba Histórico
-        if (activeTab === 'concluido') {
-          await refreshHistoricoReviews()
-        } else {
-          setPendingReviewsMap({})
-          setReviewedJobIds(new Set())
-        }
+        // Avaliações (pendentes + enviadas) para os cards concluídos do histórico.
+        await refreshHistoricoReviews()
 
-        // Celulares: apenas na aba aprovados, via função SECURITY DEFINER
-        if (activeTab === 'aprovado') {
-          const { data: celularData } = await supabase.rpc('get_celulares_if_approved', {
-            p_profile_ids: profileIds,
-            p_company_id: company.id,
-          })
-          const map: Record<string, string | null> = {}
-          for (const row of (celularData as { profile_id: string; celular: string | null }[] | null) ?? []) {
-            map[row.profile_id] = row.celular
-          }
-          setCelulares(map)
-        } else {
-          setCelulares({})
+        // Celulares via função SECURITY DEFINER: ela só devolve o número dos
+        // candidatos já aprovados nesta empresa, então é seguro pedir de todos.
+        const { data: celularData } = await supabase.rpc('get_celulares_if_approved', {
+          p_profile_ids: profileIds,
+          p_company_id: company.id,
+        })
+        const map: Record<string, string | null> = {}
+        for (const row of (celularData as { profile_id: string; celular: string | null }[] | null) ?? []) {
+          map[row.profile_id] = row.celular
         }
+        setCelulares(map)
       } else {
         setRatings({})
         setCelulares({})
@@ -415,7 +399,7 @@ export function CandidatosTab({
     } finally {
       setLoading(false)
     }
-  }, [company?.id, activeTab, jobId, showToast, refreshHistoricoReviews])
+  }, [company?.id, jobId, showToast, refreshHistoricoReviews])
 
   React.useEffect(() => { fetchApplications() }, [fetchApplications])
 
@@ -695,36 +679,43 @@ export function CandidatosTab({
   // Render
   // -------------------------------------------------------------------------
 
+  // Lista única, sem abas: ordena por status (aprovado, pendente, recusado,
+  // concluído) mantendo os mais recentes primeiro dentro de cada grupo.
+  const sortedApplications = React.useMemo(
+    () =>
+      [...applications].sort(
+        (a, b) =>
+          (STATUS_ORDER[a.status as CandidateStatus] ?? 99) -
+          (STATUS_ORDER[b.status as CandidateStatus] ?? 99)
+      ),
+    [applications]
+  )
+
   return (
     <>
-      <Tabs
-        tabs={CANDIDATE_TABS}
-        activeTab={activeTab}
-        onChange={(v) => setActiveTab(v as CandidateTab)}
-      />
-
       {loading ? (
         <div className="space-y-4 mt-4">
           <SkeletonCard /><SkeletonCard /><SkeletonCard />
         </div>
-      ) : applications.length === 0 ? (
+      ) : sortedApplications.length === 0 ? (
         <div className="mt-4">
           <EmptyState
             icon={<Users size={48} className="text-qe-gray-300" />}
             title="Nenhum candidato"
-            description={`Nenhum profissional com status "${activeTab}" encontrado.`}
+            description="Ainda não há candidatos para esta vaga."
           />
         </div>
       ) : (
         <div className="space-y-4 mt-4">
           <AnimatePresence initial={false}>
-            {applications.map((app) => {
+            {sortedApplications.map((app) => {
               const freelancer = app.freelancers?.profiles
               if (!freelancer) return null
               const avgRating = ratings[freelancer.id] ?? null
               const habilidades = app.freelancers?.habilidades ?? []
               const isHighlighted = highlightedId === app.id
               const celular = celulares[freelancer.id] ?? null
+              const chip = STATUS_CHIP[app.status as CandidateStatus]
 
               return (
                 <motion.div
@@ -764,9 +755,16 @@ export function CandidatosTab({
                         verified
                       />
                       <div className="min-w-0">
-                        <h3 className="text-[16px] font-bold text-qe-gray-900 truncate">
-                          {freelancer.nome}
-                        </h3>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <h3 className="text-[16px] font-bold text-qe-gray-900 truncate">
+                            {freelancer.nome}
+                          </h3>
+                          {chip && (
+                            <span className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-[0.3px] ${chip.className}`}>
+                              {chip.label}
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <StarRating value={avgRating} />
                           <span className="text-qe-gray-300">·</span>
@@ -823,7 +821,7 @@ export function CandidatosTab({
                         <Ban size={16} />
                       </button>
 
-                      {activeTab === 'pendente' && (
+                      {app.status === 'pendente' && (
                         <>
                           <button
                             type="button"
@@ -844,19 +842,7 @@ export function CandidatosTab({
                         </>
                       )}
 
-                      {activeTab === 'aprovado' && (
-                        <span className="flex items-center gap-1 text-qe-success font-bold text-[13px]">
-                          <Check size={14} /> Aprovado
-                        </span>
-                      )}
-
-                      {activeTab === 'rejeitado' && (
-                        <span className="flex items-center gap-1 text-qe-error font-bold text-[13px] bg-qe-error-bg px-3 py-1.5 rounded-qe-xs border border-qe-error/20">
-                          <X size={13} /> Recusado
-                        </span>
-                      )}
-
-                      {activeTab === 'concluido' && (() => {
+                      {app.status === 'concluido' && (() => {
                         const pending = pendingReviewsMap[app.job_id]
                         const alreadyRated = reviewedJobIds.has(app.job_id)
                         if (pending) {
@@ -901,7 +887,7 @@ export function CandidatosTab({
                       </div>
                     )}
 
-                    {activeTab === 'aprovado' && (
+                    {app.status === 'aprovado' && (
                       <div className="flex gap-2 ml-auto flex-wrap">
                         {celular && (
                           <>
@@ -1003,7 +989,6 @@ export function CandidatosTab({
                   setIsApproveOpen(false)
                   setSearchParams(
                     (prev) => {
-                      prev.set(tabParamName, 'aprovado')
                       prev.set('highlight', approveTarget?.appId ?? '')
                       return prev
                     },
@@ -1013,7 +998,7 @@ export function CandidatosTab({
                 }}
                 className="text-[13px] text-qe-gray-400 hover:text-qe-gray-600 transition-colors"
               >
-                Ver candidatos aprovados →
+                Voltar para a lista →
               </button>
             </div>
           ) : (

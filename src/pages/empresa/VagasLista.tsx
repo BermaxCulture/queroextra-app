@@ -21,6 +21,7 @@ import {
   ChefHat,
   Wine,
   UserCheck,
+  Copy,
 } from 'lucide-react'
 import { STATUS_LABELS } from './jobConstants'
 
@@ -238,8 +239,17 @@ export default function VagasLista() {
                 </div>
               </div>
 
-              {/* Ação */}
-              <div className="flex justify-end pt-2">
+              {/* Ações */}
+              <div className="flex justify-end items-center gap-1 pt-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="font-bold flex items-center gap-1 text-[13px] text-qe-gray-500 hover:text-qe-gray-700"
+                  onClick={() => navigate(`/empresa/nova-vaga?duplicar=${job.id}`)}
+                >
+                  <Copy size={14} />
+                  Duplicar
+                </Button>
                 <Button
                   variant="ghost"
                   size="sm"

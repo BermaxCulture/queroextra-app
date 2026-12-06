@@ -31,7 +31,9 @@ export const Select = React.forwardRef<HTMLDivElement, SelectProps>(
       disabled,
       name,
       id,
-      searchable = false,
+      // Busca ligada por padrao em todos os selects (desktop). O campo de busca
+      // aparece so dentro do dropdown aberto, sem mudar o design do trigger.
+      searchable = true,
     },
     ref
   ) => {

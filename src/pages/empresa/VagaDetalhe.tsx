@@ -626,7 +626,7 @@ export default function VagaDetalhe() {
 
       {/* Aba Candidatos */}
       {activeMainTab === 'candidatos' && (
-        <CandidatosTab jobId={jobId} hideJobInfo tabParamName="candidatoStatus" />
+        <CandidatosTab jobId={jobId} hideJobInfo />
       )}
 
       {/* Sheet: Confirmar encerramento da vaga */}
