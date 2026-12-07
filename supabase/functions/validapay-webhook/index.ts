@@ -214,12 +214,19 @@ Deno.serve(async (req) => {
     }
 
     const anyMechanismConfigured = Boolean(signingSecret || legacySecret)
-    if (anyMechanismConfigured && !hmacValid && !legacyValid) {
+
+    // Fail-closed: exige pelo menos um secret configurado. Sem nenhum, a
+    // origem da requisicao nao pode ser verificada, entao recusamos a chamada
+    // em vez de processa-la sem checagem. Respondemos 503 (e nao 401) por ser
+    // erro de configuracao do nosso lado, assim a ValidaPay reenvia o evento
+    // quando o secret voltar a ser configurado.
+    if (!anyMechanismConfigured) {
+      console.error('[validapay-webhook] Nenhum secret configurado (VALIDAPAY_WEBHOOK_SIGNING_SECRET / VALIDAPAY_WEBHOOK_SECRET) — requisição recusada (fail-closed).')
+      return json({ error: 'Webhook não configurado' }, 503)
+    }
+    if (!hmacValid && !legacyValid) {
       console.error('[validapay-webhook] Nenhum mecanismo de autenticação validou a requisição')
       return json({ error: 'Não autorizado' }, 401)
-    }
-    if (!anyMechanismConfigured) {
-      console.warn('[validapay-webhook] Nenhum secret configurado — requisição aceita sem verificação.')
     }
 
     const supabase = createClient(
