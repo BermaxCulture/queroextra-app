@@ -315,11 +315,11 @@ export default function VagasExplorarPage() {
 
         {/* Grid de categorias estilo iFood */}
         <div className="space-y-2.5">
-          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
+          <div className="flex gap-2.5 overflow-x-auto scrollbar-none pb-1">
             <button
               type="button"
               onClick={() => setSelectedCategory(null)}
-              className="flex flex-col items-center gap-1.5 group"
+              className="flex flex-col items-center gap-1.5 group shrink-0 w-[72px]"
             >
               <span
                 className={[
@@ -342,7 +342,7 @@ export default function VagasExplorarPage() {
                   key={categoria}
                   type="button"
                   onClick={() => setSelectedCategory(selected ? null : categoria)}
-                  className="flex flex-col items-center gap-1.5 group"
+                  className="flex flex-col items-center gap-1.5 group shrink-0 w-[72px]"
                 >
                   <span
                     className={[
@@ -362,38 +362,39 @@ export default function VagasExplorarPage() {
             })}
           </div>
 
-          {/* Ordenação */}
-          <div className="overflow-x-auto whitespace-nowrap py-1 flex gap-2 scrollbar-none">
-            {sortOptions.map((opt) => (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                variant="filter"
-                selected={sortMode === opt.value}
-                onClick={() => setSortMode(opt.value)}
-              />
-            ))}
-            {temLocalizacao && raioKm ? (
-              <Chip
-                label={`No meu raio (${raioKm} km)`}
-                variant="filter"
-                selected={soMeuRaio}
-                onClick={() => setSoMeuRaio((v) => !v)}
-              />
-            ) : null}
-          </div>
+          {/* Ordenação (esquerda) + data do turno (direita), na mesma linha */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-2 overflow-x-auto whitespace-nowrap py-1 scrollbar-none">
+              {sortOptions.map((opt) => (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  variant="filter"
+                  selected={sortMode === opt.value}
+                  onClick={() => setSortMode(opt.value)}
+                />
+              ))}
+              {temLocalizacao && raioKm ? (
+                <Chip
+                  label={`No meu raio (${raioKm} km)`}
+                  variant="filter"
+                  selected={soMeuRaio}
+                  onClick={() => setSoMeuRaio((v) => !v)}
+                />
+              ) : null}
+            </div>
 
-          {/* Filtro por data do turno */}
-          <div className="overflow-x-auto whitespace-nowrap py-1 flex gap-2 scrollbar-none">
-            {dateOptions.map((opt) => (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                variant="filter"
-                selected={dateFilter === opt.value}
-                onClick={() => setDateFilter(opt.value)}
-              />
-            ))}
+            <div className="flex gap-2 overflow-x-auto whitespace-nowrap py-1 scrollbar-none sm:justify-end">
+              {dateOptions.map((opt) => (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  variant="filter"
+                  selected={dateFilter === opt.value}
+                  onClick={() => setDateFilter(opt.value)}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
