@@ -11,8 +11,10 @@ import {
   useToast,
   Input,
 } from '@/components/ui'
-import { Briefcase, Search, MapPin, X, LayoutGrid } from 'lucide-react'
+import { Briefcase, Search, MapPin, X, LayoutGrid, List, Map as MapIcon } from 'lucide-react'
 import { JOB_CATEGORIES, JOB_CATEGORY_ICONS } from '@/pages/empresa/jobConstants'
+import { distanciaKm, formatDistancia } from '@/lib/endereco'
+import MapaVagas, { type VagaMapa } from '@/components/MapaVagas'
 
 interface JobWithCompany {
   id: string
@@ -30,6 +32,8 @@ interface JobWithCompany {
   status: string
   urgente: boolean
   created_at: string
+  latitude: number | null
+  longitude: number | null
   companies: {
     profiles: {
       nome: string
@@ -51,6 +55,14 @@ export default function VagasExplorarPage() {
   const [searchTerm, setSearchTerm] = React.useState('')
   const [showSearchInput, setShowSearchInput] = React.useState(false)
   const [dateFilter, setDateFilter] = React.useState<'all' | 'hoje' | 'amanha' | 'fim_de_semana'>('all')
+  const [viewMode, setViewMode] = React.useState<'lista' | 'mapa'>('lista')
+  const [soMeuRaio, setSoMeuRaio] = React.useState(false)
+
+  // Localização do freelancer (preenchida no onboarding de perfil)
+  const userLat = freelancer?.latitude ?? null
+  const userLng = freelancer?.longitude ?? null
+  const raioKm = freelancer?.raio_km ?? null
+  const temLocalizacao = typeof userLat === 'number' && typeof userLng === 'number'
 
   // Filtros de localização
   const [cidadeFilter, setCidadeFilter] = React.useState('')
@@ -144,7 +156,16 @@ export default function VagasExplorarPage() {
 
   // Filtrar e ordenar localmente
   const processedJobs = React.useMemo(() => {
-    let result = [...jobs]
+    // Anota cada vaga com a distância real até o freelancer (quando há coords)
+    let result = jobs.map((job) => ({
+      ...job,
+      distanciaKm:
+        temLocalizacao &&
+        typeof job.latitude === 'number' &&
+        typeof job.longitude === 'number'
+          ? distanciaKm(userLat as number, userLng as number, job.latitude, job.longitude)
+          : null,
+    }))
 
     // Ocultar vagas em que o freelancer já se candidatou
     result = result.filter((job) => !appliedJobIds.has(job.id))
@@ -202,15 +223,24 @@ export default function VagasExplorarPage() {
       })
     }
 
+    // Filtro "só no meu raio"
+    if (soMeuRaio && temLocalizacao && raioKm) {
+      result = result.filter((job) => job.distanciaKm !== null && job.distanciaKm <= raioKm)
+    }
+
     // Ordenação
     if (sortMode === 'maior_valor') {
       result.sort((a, b) => b.valor - a.valor)
     } else if (sortMode === 'mais_proximo') {
-      result.sort((a, b) => (a.id < b.id ? -1 : 1))
+      result.sort((a, b) => {
+        if (a.distanciaKm === null) return 1
+        if (b.distanciaKm === null) return -1
+        return a.distanciaKm - b.distanciaKm
+      })
     }
 
     return result
-  }, [jobs, appliedJobIds, selectedCategory, sortMode, searchTerm, cidadeFilter, estadoFilter, dateFilter])
+  }, [jobs, appliedJobIds, selectedCategory, sortMode, searchTerm, cidadeFilter, estadoFilter, dateFilter, soMeuRaio, temLocalizacao, userLat, userLng, raioKm])
 
   const sortOptions: { value: typeof sortMode; label: string }[] = [
     { value: 'recentes', label: 'Mais recentes' },
@@ -285,11 +315,11 @@ export default function VagasExplorarPage() {
 
         {/* Grid de categorias estilo iFood */}
         <div className="space-y-2.5">
-          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
+          <div className="flex gap-2.5 overflow-x-auto scrollbar-none pb-1">
             <button
               type="button"
               onClick={() => setSelectedCategory(null)}
-              className="flex flex-col items-center gap-1.5 group"
+              className="flex flex-col items-center gap-1.5 group shrink-0 w-[72px]"
             >
               <span
                 className={[
@@ -312,7 +342,7 @@ export default function VagasExplorarPage() {
                   key={categoria}
                   type="button"
                   onClick={() => setSelectedCategory(selected ? null : categoria)}
-                  className="flex flex-col items-center gap-1.5 group"
+                  className="flex flex-col items-center gap-1.5 group shrink-0 w-[72px]"
                 >
                   <span
                     className={[
@@ -332,30 +362,39 @@ export default function VagasExplorarPage() {
             })}
           </div>
 
-          {/* Ordenação */}
-          <div className="overflow-x-auto whitespace-nowrap py-1 flex gap-2 scrollbar-none">
-            {sortOptions.map((opt) => (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                variant="filter"
-                selected={sortMode === opt.value}
-                onClick={() => setSortMode(opt.value)}
-              />
-            ))}
-          </div>
+          {/* Ordenação (esquerda) + data do turno (direita), na mesma linha */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex gap-2 overflow-x-auto whitespace-nowrap py-1 scrollbar-none">
+              {sortOptions.map((opt) => (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  variant="filter"
+                  selected={sortMode === opt.value}
+                  onClick={() => setSortMode(opt.value)}
+                />
+              ))}
+              {temLocalizacao && raioKm ? (
+                <Chip
+                  label={`No meu raio (${raioKm} km)`}
+                  variant="filter"
+                  selected={soMeuRaio}
+                  onClick={() => setSoMeuRaio((v) => !v)}
+                />
+              ) : null}
+            </div>
 
-          {/* Filtro por data do turno */}
-          <div className="overflow-x-auto whitespace-nowrap py-1 flex gap-2 scrollbar-none">
-            {dateOptions.map((opt) => (
-              <Chip
-                key={opt.value}
-                label={opt.label}
-                variant="filter"
-                selected={dateFilter === opt.value}
-                onClick={() => setDateFilter(opt.value)}
-              />
-            ))}
+            <div className="flex gap-2 overflow-x-auto whitespace-nowrap py-1 scrollbar-none sm:justify-end">
+              {dateOptions.map((opt) => (
+                <Chip
+                  key={opt.value}
+                  label={opt.label}
+                  variant="filter"
+                  selected={dateFilter === opt.value}
+                  onClick={() => setDateFilter(opt.value)}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
@@ -437,20 +476,79 @@ export default function VagasExplorarPage() {
           )}
         </div>
 
-        {/* Título de seção com contagem */}
+        {/* Título de seção com contagem + alternância Lista/Mapa */}
         <div className="flex justify-between items-center border-b border-qe-gray-100 pb-3">
           <h2 className="text-h2 font-bold text-qe-gray-900">Vagas Disponíveis</h2>
-          <span className="text-[12px] text-qe-gray-400 font-bold bg-qe-gray-50 px-2 py-1 rounded border border-qe-gray-200">
-            {processedJobs.length} {processedJobs.length === 1 ? 'vaga' : 'vagas'}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] text-qe-gray-400 font-bold bg-qe-gray-50 px-2 py-1 rounded border border-qe-gray-200">
+              {processedJobs.length} {processedJobs.length === 1 ? 'vaga' : 'vagas'}
+            </span>
+            <div className="flex items-center bg-qe-gray-100 rounded-qe-pill p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('lista')}
+                aria-pressed={viewMode === 'lista'}
+                title="Ver em lista"
+                className={`flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-qe-pill transition-colors ${
+                  viewMode === 'lista'
+                    ? 'bg-white text-qe-gray-900 shadow-qe-sm'
+                    : 'text-qe-gray-500 hover:text-qe-gray-700'
+                }`}
+              >
+                <List size={14} /> Lista
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('mapa')}
+                aria-pressed={viewMode === 'mapa'}
+                title="Ver no mapa"
+                className={`flex items-center gap-1 text-[12px] font-semibold px-3 py-1.5 rounded-qe-pill transition-colors ${
+                  viewMode === 'mapa'
+                    ? 'bg-white text-qe-gray-900 shadow-qe-sm'
+                    : 'text-qe-gray-500 hover:text-qe-gray-700'
+                }`}
+              >
+                <MapIcon size={14} /> Mapa
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Grid de Cards */}
+        {/* Lista, mapa ou vazio */}
         {loading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <SkeletonCard />
             <SkeletonCard />
             <SkeletonCard />
+          </div>
+        ) : viewMode === 'mapa' ? (
+          <div className="space-y-2">
+            <MapaVagas
+              vagas={processedJobs.map(
+                (job): VagaMapa => ({
+                  id: job.id,
+                  titulo: job.titulo,
+                  valor: Number(job.valor),
+                  categoria: job.categoria,
+                  cidade: job.cidade,
+                  estado: job.estado,
+                  local: job.local,
+                  empresaNome: job.companies?.profiles.nome || 'Empresa parceira',
+                  latitude: job.latitude,
+                  longitude: job.longitude,
+                  distanciaKm: job.distanciaKm,
+                })
+              )}
+              userLat={userLat}
+              userLng={userLng}
+              raioKm={raioKm}
+              onSelectVaga={(id) => navigate(`/extras/vaga/${id}`)}
+            />
+            {processedJobs.every((j) => j.latitude === null || j.longitude === null) && (
+              <p className="text-[12px] text-qe-gray-400 text-center">
+                Nenhuma das vagas filtradas tem localização no mapa ainda.
+              </p>
+            )}
           </div>
         ) : processedJobs.length === 0 ? (
           <EmptyState
@@ -478,7 +576,13 @@ export default function VagasExplorarPage() {
                     [job.local, job.cidade, job.estado].filter(Boolean).join(', ') ||
                     'Local não informado'
                   }
-                  distance={job.cidade ? `${job.cidade}${job.estado ? ` · ${job.estado}` : ''}` : 'Mock · 2.5 km'}
+                  distance={
+                    job.distanciaKm !== null
+                      ? formatDistancia(job.distanciaKm)
+                      : job.cidade
+                        ? `${job.cidade}${job.estado ? ` · ${job.estado}` : ''}`
+                        : 'Local não informado'
+                  }
                   date={formatJobDate(job.data_inicio)}
                   time={formatJobTime(job.data_inicio, job.data_fim)}
                   value={Number(job.valor)}
