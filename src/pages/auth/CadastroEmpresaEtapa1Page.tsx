@@ -245,8 +245,8 @@ export default function CadastroEmpresaEtapa1Page() {
         </div>
 
         <p className="text-[12px] text-qe-gray-500 leading-relaxed">
-          Após confirmar o e-mail, sua conta ficará{' '}
-          <strong className="text-qe-gray-700">pendente</strong> até a aprovação do admin.
+          Após confirmar o e-mail, sua conta já fica{' '}
+          <strong className="text-qe-gray-700">ativa</strong> e você acessa o painel na hora.
         </p>
 
         <Button
