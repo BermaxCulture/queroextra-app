@@ -26,14 +26,14 @@ export async function createEmpresaRecords(userId: string, data: EmpresaEtapa1Da
   if (profileError) throw profileError
 
   // Empresas sao aprovadas automaticamente no cadastro (sem analise manual).
-  // O trigger guard_companies_privileged so barra troca de status em UPDATE,
-  // entao definir 'aprovado' no INSERT e permitido.
+  // O status fica a cargo do DEFAULT da coluna ('aprovado'); o cliente NAO envia
+  // status para nao disparar o guard guard_companies_privileged, que so permite
+  // admin/service_role alterar o status (inclusive pelo caminho ON CONFLICT).
   const { error: companyError } = await supabase.from('companies').upsert(
     {
       profile_id: userId,
       cnpj_cpf: stripCnpjCpf(data.cnpj_cpf),
       area: data.area,
-      status: 'aprovado',
     },
     { onConflict: 'profile_id' }
   )
