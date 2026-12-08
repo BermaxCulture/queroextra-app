@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Link } from 'react-router-dom'
 import boneco from '@/assets/queroExtra-boneco.png'
+import appExplorar from '@/assets/app-mobile-explorar.jpg'
 import { motion, type Variants } from 'framer-motion'
 import {
   ChevronDown,
@@ -50,14 +51,12 @@ interface StatItemProps {
   value: number
   suffix: string
   label: string
-  isInView: boolean
 }
 
-function StatItem({ value, suffix, label, isInView }: StatItemProps) {
+function StatItem({ value, suffix, label }: StatItemProps) {
   const [count, setCount] = React.useState(0)
 
   React.useEffect(() => {
-    if (!isInView) return
     const duration = 1400
     const steps = 60
     const increment = value / steps
@@ -69,15 +68,15 @@ function StatItem({ value, suffix, label, isInView }: StatItemProps) {
       if (next >= value) clearInterval(timer)
     }, duration / steps)
     return () => clearInterval(timer)
-  }, [isInView, value])
+  }, [value])
 
   return (
     <div className="text-center">
-      <div className="text-[18px] sm:text-[32px] font-bold leading-none font-sans" style={{ color: 'var(--qe-yellow)' }}>
+      <div className="text-[18px] sm:text-[32px] font-bold leading-none font-sans" style={{ color: 'var(--qe-gray-900)' }}>
         {count.toLocaleString('pt-BR')}
         {suffix}
       </div>
-      <div className="text-[10px] sm:text-[13px] font-normal mt-1 sm:mt-1.5 font-sans" style={{ color: 'var(--qe-white)' }}>
+      <div className="text-[10px] sm:text-[13px] font-normal mt-1 sm:mt-1.5 font-sans" style={{ color: 'var(--qe-gray-500)' }}>
         {label}
       </div>
     </div>
@@ -87,9 +86,8 @@ function StatItem({ value, suffix, label, isInView }: StatItemProps) {
 // ─── LandingPage ─────────────────────────────────────────────────────────────
 
 export default function LandingPage() {
-  const { ref: heroRef, isInView: heroInView } = useScrollAnimation()
+  const { ref: heroRef } = useScrollAnimation()
   const { ref: splitRef, isInView: splitInView } = useScrollAnimation()
-  const { ref: statsRef, isInView: statsInView } = useScrollAnimation()
   const { ref: whatRef, isInView: whatInView } = useScrollAnimation()
   const { ref: testimonialsRef, isInView: testimonialsInView } = useScrollAnimation()
   const { ref: ctaRef, isInView: ctaInView } = useScrollAnimation()
@@ -117,7 +115,7 @@ export default function LandingPage() {
                 ref={heroRef as any}
                 variants={sectionVariants}
                 initial="hidden"
-                animate={heroInView ? 'visible' : 'hidden'}
+                animate="visible"
                 className="flex flex-col items-center lg:items-start text-center lg:text-left"
               >
                 {/* Tag pill */}
@@ -217,15 +215,10 @@ export default function LandingPage() {
                           style={{
                             width: '100%',
                             height: '100%',
-                            backgroundColor: 'var(--qe-yellow-subtle)',
+                            backgroundColor: 'var(--qe-white)',
                             borderRadius: '32px',
                             overflow: 'hidden',
                             position: 'relative',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '12px',
                           }}
                         >
                           {/* Notch */}
@@ -243,24 +236,18 @@ export default function LandingPage() {
                             }}
                           />
 
-                          {/* Logo */}
+                          {/* Screenshot real do app */}
                           <img
-                            src={boneco}
-                            alt=""
-                            aria-hidden="true"
-                            style={{ width: '80px', height: 'auto', marginTop: '16px' }}
-                          />
-                          <div
+                            src={appExplorar}
+                            alt="Tela do app QueroExtra mostrando as vagas disponíveis"
                             style={{
-                              fontSize: '18px',
-                              fontWeight: 700,
-                              fontFamily: 'var(--qe-font)',
-                              letterSpacing: '-0.3px',
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              objectPosition: 'top center',
+                              display: 'block',
                             }}
-                          >
-                            <span style={{ color: 'var(--qe-navy)' }}>Quero</span>
-                            <span style={{ color: 'var(--qe-yellow)' }}>Extra</span>
-                          </div>
+                          />
                         </div>
                       </div>
                     </div>
@@ -281,17 +268,15 @@ export default function LandingPage() {
 
           {/* Stats bar — rodapé do hero */}
           <div
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            ref={statsRef as any}
-            className="py-3 sm:py-12 px-4"
-            style={{ backgroundColor: 'var(--qe-navy)' }}
+            className="py-3 sm:py-12 px-4 border-y border-qe-gray-200"
+            style={{ backgroundColor: 'var(--qe-gray-100)' }}
           >
             <div className="max-w-4xl mx-auto flex flex-row justify-around items-center">
-              <StatItem value={2400} suffix="+" label="Freelancers / Prestadores" isInView={statsInView} />
-              <div className="w-px h-8 sm:h-10" style={{ backgroundColor: 'var(--qe-gray-700)' }} />
-              <StatItem value={340} suffix="+" label="Empresas" isInView={statsInView} />
-              <div className="w-px h-8 sm:h-10" style={{ backgroundColor: 'var(--qe-gray-700)' }} />
-              <StatItem value={98} suffix="%" label="Taxa de conclusão" isInView={statsInView} />
+              <StatItem value={2400} suffix="+" label="Freelancers / Prestadores" />
+              <div className="w-px h-8 sm:h-10" style={{ backgroundColor: 'var(--qe-gray-300, #D4D4D4)' }} />
+              <StatItem value={340} suffix="+" label="Empresas" />
+              <div className="w-px h-8 sm:h-10" style={{ backgroundColor: 'var(--qe-gray-300, #D4D4D4)' }} />
+              <StatItem value={98} suffix="%" label="Taxa de conclusão" />
             </div>
           </div>
         </section>
@@ -327,7 +312,7 @@ export default function LandingPage() {
                   <br />
                   quando quiser.
                 </h2>
-                <p className="text-[15px] font-sans leading-relaxed" style={{ color: 'var(--qe-gray-400)' }}>
+                <p className="text-[15px] font-sans leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
                   Candidate-se a vagas de garçom, bartender e muito mais na sua cidade.
                 </p>
               </div>
