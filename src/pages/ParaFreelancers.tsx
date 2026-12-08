@@ -10,7 +10,7 @@ import {
   UtensilsCrossed,
   Wine,
   ChefHat,
-  Users,
+  Bike,
   Shield,
   Sparkles,
   CheckCircle,
@@ -82,7 +82,7 @@ const vagasMockadas = [
   },
   {
     id: '4',
-    category: 'HOSTESS',
+    category: 'MOTOBOY',
     title: 'Bistrô Francês',
     location: 'Reduto, Belém',
     distance: '5.2 km',
@@ -119,12 +119,12 @@ const categorias: { icon: LucideIcon; label: string }[] = [
   { icon: UtensilsCrossed, label: 'Garçom' },
   { icon: Wine, label: 'Bartender' },
   { icon: ChefHat, label: 'Aux. Cozinha' },
-  { icon: Users, label: 'Hostess' },
+  { icon: Bike, label: 'Motoboy' },
   { icon: Shield, label: 'Segurança' },
   { icon: Sparkles, label: 'Limpeza' },
 ]
 
-const heroChips = ['Garçom', 'Bartender', 'Aux. Cozinha', 'Hostess', 'Segurança', 'Limpeza']
+const heroChips = ['Garçom', 'Bartender', 'Aux. Cozinha', 'Motoboy', 'Segurança', 'Limpeza']
 
 // ─── StatItem ────────────────────────────────────────────────────────────────
 
