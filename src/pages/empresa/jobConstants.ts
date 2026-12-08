@@ -1,11 +1,11 @@
 import {
-  Wine, Martini, ChefHat, DoorOpen, PhoneCall, ShieldCheck, Sparkles, MoreHorizontal,
+  Wine, Martini, ChefHat, Bike, PhoneCall, ShieldCheck, Sparkles, MoreHorizontal,
   type LucideIcon,
 } from 'lucide-react'
 
 export const JOB_CATEGORIES = [
   'Garçom / Garçonete', 'Bartender', 'Auxiliar de Cozinha',
-  'Hostess', 'Recepcionista', 'Segurança', 'Limpeza', 'Outros',
+  'Motoboy', 'Recepcionista', 'Segurança', 'Limpeza', 'Outros',
 ]
 
 // Ícone por categoria — usado no grid de filtro estilo iFood da tela inicial (QUER-67)
@@ -13,7 +13,7 @@ export const JOB_CATEGORY_ICONS: Record<string, LucideIcon> = {
   'Garçom / Garçonete': Wine,
   'Bartender': Martini,
   'Auxiliar de Cozinha': ChefHat,
-  'Hostess': DoorOpen,
+  'Motoboy': Bike,
   'Recepcionista': PhoneCall,
   'Segurança': ShieldCheck,
   'Limpeza': Sparkles,

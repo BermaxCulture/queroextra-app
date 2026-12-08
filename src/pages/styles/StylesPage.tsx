@@ -315,7 +315,7 @@ const StylesPage: React.FC = () => {
                 { label: 'Garçom / Garçonete', value: 'garcom' },
                 { label: 'Bartender', value: 'bartender' },
                 { label: 'Auxiliar de Cozinha', value: 'cozinha' },
-                { label: 'Hostess / Recepcionista', value: 'hostess' },
+                { label: 'Motoboy', value: 'motoboy' },
                 { label: 'Segurança', value: 'seguranca' },
                 { label: 'Copeiro(a)', value: 'copeiro' },
               ]}
