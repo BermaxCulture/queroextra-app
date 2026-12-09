@@ -77,7 +77,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loadedUserIdRef = useRef<string | null>(null)
 
   const fetchProfile = useCallback(async (userId: string) => {
-    console.log('[AuthContext] fetchProfile: iniciando busca...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] fetchProfile: iniciando busca...', userId)
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -86,7 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single()
 
       if (error) throw error
-      console.log('[AuthContext] fetchProfile: perfil carregado com sucesso.', data)
+      if (import.meta.env.DEV) console.log('[AuthContext] fetchProfile: perfil carregado com sucesso.', data)
       setProfile(data)
       return data
     } catch (error: any) {
@@ -103,7 +103,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [])
 
   const fetchCompany = useCallback(async (userId: string) => {
-    console.log('[AuthContext] fetchCompany: iniciando busca...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] fetchCompany: iniciando busca...', userId)
     try {
       const { data, error } = await supabase
         .from('companies')
@@ -112,7 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .maybeSingle()
 
       if (error) throw error
-      console.log('[AuthContext] fetchCompany: empresa carregada com sucesso.', data)
+      if (import.meta.env.DEV) console.log('[AuthContext] fetchCompany: empresa carregada com sucesso.', data)
       setCompany(data)
       return data
     } catch (error: any) {
@@ -129,7 +129,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [])
 
   const fetchFreelancer = useCallback(async (userId: string) => {
-    console.log('[AuthContext] fetchFreelancer: iniciando busca...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] fetchFreelancer: iniciando busca...', userId)
     try {
       const { data, error } = await supabase
         .from('freelancers')
@@ -138,7 +138,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .maybeSingle()
 
       if (error) throw error
-      console.log('[AuthContext] fetchFreelancer: freelancer carregado com sucesso.', data)
+      if (import.meta.env.DEV) console.log('[AuthContext] fetchFreelancer: freelancer carregado com sucesso.', data)
       setFreelancer(data)
       return data
     } catch (error: any) {
@@ -155,9 +155,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [])
 
   const loadUserData = useCallback(async (userId: string) => {
-    console.log('[AuthContext] loadUserData: iniciando carregamento de dados...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: iniciando carregamento de dados...', userId)
     const profileData = await fetchProfile(userId)
-    console.log('[AuthContext] loadUserData: resultado de fetchProfile:', profileData?.tipo)
+    if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: resultado de fetchProfile:', profileData?.tipo)
     if (profileData?.tipo === 'empresa') {
       await fetchCompany(userId)
       setFreelancer(null)
@@ -165,11 +165,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await fetchFreelancer(userId)
       setCompany(null)
     } else {
-      console.log('[AuthContext] loadUserData: tipo de perfil desconhecido ou nulo, limpando estados.')
+      if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: tipo de perfil desconhecido ou nulo, limpando estados.')
       setCompany(null)
       setFreelancer(null)
     }
-    console.log('[AuthContext] loadUserData: finalizado.')
+    if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: finalizado.')
   }, [fetchProfile, fetchCompany, fetchFreelancer])
 
   useEffect(() => {
@@ -198,7 +198,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log(`[AuthContext] onAuthStateChange — evento: ${event}, session: ${!!session}`)
+      if (import.meta.env.DEV) console.log(`[AuthContext] onAuthStateChange — evento: ${event}, session: ${!!session}`)
 
       // Aguarda getSession() terminar antes de processar qualquer evento
       if (!initializedRef.current) return

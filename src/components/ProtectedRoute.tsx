@@ -12,7 +12,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
   const { user, profile, loading } = useAuth()
   const location = useLocation()
 
-  console.log(
+  if (import.meta.env.DEV) console.log(
     `[ProtectedRoute] Diagnóstico — pathname: ${location.pathname}, allowedRole: ${allowedRole}, loading: ${loading}, hasUser: ${!!user}, userMetadataTipo: ${user?.user_metadata?.tipo}, profileTipo: ${profile?.tipo}`
   )
 
