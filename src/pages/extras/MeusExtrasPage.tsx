@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
+import { fetchCompanyCardMap } from '@/lib/companyCards'
 import {
   Avatar,
   Badge,
@@ -34,6 +35,7 @@ interface Application {
   status: 'pendente' | 'aprovado' | 'rejeitado' | 'em_andamento' | 'concluido' | 'cancelado'
   created_at: string
   jobs: {
+    company_id: string | null
     titulo: string
     valor: number
     local: string | null
@@ -108,19 +110,15 @@ export default function MeusExtrasPage() {
           status,
           created_at,
           jobs (
+            company_id,
             titulo,
             valor,
             local,
             data_inicio,
             data_fim,
             categoria,
-           descricao,
-           beneficios,
-            companies (
-              profiles (
-                nome
-              )
-            )
+            descricao,
+            beneficios
           )
         `)
         .eq('freelancer_id', freelancer.id)
@@ -128,7 +126,15 @@ export default function MeusExtrasPage() {
         .order('created_at', { ascending: false })
 
       if (error) throw error
-      setApplications((data as unknown as Application[]) || [])
+      const apps = (data as unknown as Application[]) || []
+      const cardMap = await fetchCompanyCardMap(apps.map((a) => a.jobs?.company_id))
+      for (const a of apps) {
+        if (a.jobs) {
+          const card = a.jobs.company_id ? cardMap[a.jobs.company_id] : undefined
+          a.jobs.companies = card ? { profiles: { nome: card.nome } } : null
+        }
+      }
+      setApplications(apps)
     } catch (err: any) {
       const msg = err?.message || err?.details || (typeof err === 'object' ? JSON.stringify(err) : String(err))
       console.error('Erro detalhado ao buscar candidaturas:', err)

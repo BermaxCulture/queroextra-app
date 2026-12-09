@@ -147,16 +147,20 @@ export function CarteirePage() {
 
       const { data: freelancerData, error: freelancerError } = await supabase
         .from('freelancers')
-        .select('id, pix_key, pix_key_type')
+        .select('id')
         .eq('profile_id', user!.id)
         .single()
 
       if (freelancerError) throw freelancerError
 
       setFreelancerId(freelancerData.id)
-      if (freelancerData.pix_key) {
-        setPixKey(freelancerData.pix_key)
-        setPixKeyType(freelancerData.pix_key_type || 'cpf')
+
+      // Chave PIX propria via RPC dedicada.
+      const { data: pixData } = await supabase.rpc('get_my_pix')
+      const pix = Array.isArray(pixData) ? pixData[0] : pixData
+      if (pix?.pix_key) {
+        setPixKey(pix.pix_key)
+        setPixKeyType(pix.pix_key_type || 'cpf')
       }
 
       const { data: applications } = await supabase

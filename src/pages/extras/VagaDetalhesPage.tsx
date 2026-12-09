@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { fetchCompanyCardMap } from '@/lib/companyCards'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   TopBar,
@@ -63,12 +64,23 @@ export default function VagaDetalhesPage() {
         setLoading(true)
         const { data, error } = await supabase
           .from('jobs')
-          .select('*, companies(id, profiles(id, nome, avatar_url))')
+          .select('*')
           .eq('id', id)
           .maybeSingle()
 
         if (error) throw error
         const jobData = data as unknown as JobDetails
+
+        if (jobData?.company_id) {
+          const cardMap = await fetchCompanyCardMap([jobData.company_id])
+          const card = cardMap[jobData.company_id]
+          if (card) {
+            jobData.companies = {
+              id: jobData.company_id,
+              profiles: { id: card.profile_id, nome: card.nome, avatar_url: card.avatar_url },
+            }
+          }
+        }
 
         if (jobData?.companies?.profiles?.id) {
           const { data: revs } = await supabase
