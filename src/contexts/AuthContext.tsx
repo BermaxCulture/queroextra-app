@@ -32,23 +32,25 @@ export interface Company {
 export interface Freelancer {
   id: string
   profile_id: string
-  cpf: string | null
   habilidades: string[] | null
   habilidades_outros: string | null
   anos_experiencia: string | null
   valor_hora: number | null
   raio_km: number | null
-  latitude: number | null
-  longitude: number | null
   perfil_completo_at: string | null
   validapay_onboarding_status: 'em_analise' | 'aprovado' | 'rejeitado' | null
   validapay_form_id: string | null
   validapay_url_documentscopy: string | null
   validapay_documents_received_at: string | null
   validapay_approval_seen_at: string | null
-  validapay_account_number: string | null
-  pix_key: string | null
-  pix_key_type: 'cpf' | 'telefone' | 'email' | 'chave_aleatoria' | null
+  // Carregados sob demanda pelo proprio dono quando a tela precisa
+  // (ex.: chave PIX via get_my_pix na Carteira); nao ficam no contexto.
+  cpf?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  validapay_account_number?: string | null
+  pix_key?: string | null
+  pix_key_type?: 'cpf' | 'telefone' | 'email' | 'chave_aleatoria' | null
 }
 
 interface AuthContextType {
@@ -133,7 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const { data, error } = await supabase
         .from('freelancers')
-        .select('*')
+        .select('id, profile_id, habilidades, habilidades_outros, stripe_account_id, created_at, bio, ocupacao, anos_experiencia, valor_hora, raio_km, perfil_completo_at, validapay_form_id, validapay_onboarding_status, validapay_url_documentscopy, validapay_proposal_id, validapay_documents_received_at, validapay_approval_seen_at')
         .eq('profile_id', userId)
         .maybeSingle()
 
