@@ -9,7 +9,7 @@ interface GuestRouteProps {
 export const GuestRoute: React.FC<GuestRouteProps> = ({ children }) => {
   const { user, profile, loading } = useAuth()
 
-  console.log(
+  if (import.meta.env.DEV) console.log(
     `[GuestRoute] Diagnóstico — loading: ${loading}, hasUser: ${!!user}, userMetadataTipo: ${user?.user_metadata?.tipo}, profileTipo: ${profile?.tipo}`
   )
 

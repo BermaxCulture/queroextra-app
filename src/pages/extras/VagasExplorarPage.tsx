@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { fetchCompanyCardMap } from '@/lib/companyCards'
 import { useAuth } from '@/contexts/AuthContext'
 import {
   TopBar,
@@ -81,13 +82,25 @@ export default function VagasExplorarPage() {
       // Buscar vagas abertas
       const { data: jobsData, error: jobsError } = await supabase
         .from('jobs')
-        .select('*, companies(profiles(nome, avatar_url))')
+        .select('*')
         .eq('status', 'aberta')
         .order('created_at', { ascending: false })
 
       if (jobsError) throw jobsError
 
-      const jobsList = (jobsData as unknown as JobWithCompany[]) || []
+      const jobsRaw = (jobsData as unknown as JobWithCompany[]) || []
+      const cardMap = await fetchCompanyCardMap(jobsRaw.map((j) => j.company_id))
+      const jobsList = jobsRaw.map((j) => ({
+        ...j,
+        companies: cardMap[j.company_id]
+          ? {
+              profiles: {
+                nome: cardMap[j.company_id].nome,
+                avatar_url: cardMap[j.company_id].avatar_url,
+              },
+            }
+          : null,
+      })) as JobWithCompany[]
       setJobs(jobsList)
 
       // Extrair cidades e estados únicos

@@ -32,23 +32,25 @@ export interface Company {
 export interface Freelancer {
   id: string
   profile_id: string
-  cpf: string | null
   habilidades: string[] | null
   habilidades_outros: string | null
   anos_experiencia: string | null
   valor_hora: number | null
   raio_km: number | null
-  latitude: number | null
-  longitude: number | null
   perfil_completo_at: string | null
   validapay_onboarding_status: 'em_analise' | 'aprovado' | 'rejeitado' | null
   validapay_form_id: string | null
   validapay_url_documentscopy: string | null
   validapay_documents_received_at: string | null
   validapay_approval_seen_at: string | null
-  validapay_account_number: string | null
-  pix_key: string | null
-  pix_key_type: 'cpf' | 'telefone' | 'email' | 'chave_aleatoria' | null
+  // Carregados sob demanda pelo proprio dono quando a tela precisa
+  // (ex.: chave PIX via get_my_pix na Carteira); nao ficam no contexto.
+  cpf?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  validapay_account_number?: string | null
+  pix_key?: string | null
+  pix_key_type?: 'cpf' | 'telefone' | 'email' | 'chave_aleatoria' | null
 }
 
 interface AuthContextType {
@@ -77,7 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const loadedUserIdRef = useRef<string | null>(null)
 
   const fetchProfile = useCallback(async (userId: string) => {
-    console.log('[AuthContext] fetchProfile: iniciando busca...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] fetchProfile: iniciando busca...', userId)
     try {
       const { data, error } = await supabase
         .from('profiles')
@@ -86,7 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .single()
 
       if (error) throw error
-      console.log('[AuthContext] fetchProfile: perfil carregado com sucesso.', data)
+      if (import.meta.env.DEV) console.log('[AuthContext] fetchProfile: perfil carregado com sucesso.', data)
       setProfile(data)
       return data
     } catch (error: any) {
@@ -103,7 +105,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [])
 
   const fetchCompany = useCallback(async (userId: string) => {
-    console.log('[AuthContext] fetchCompany: iniciando busca...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] fetchCompany: iniciando busca...', userId)
     try {
       const { data, error } = await supabase
         .from('companies')
@@ -112,7 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         .maybeSingle()
 
       if (error) throw error
-      console.log('[AuthContext] fetchCompany: empresa carregada com sucesso.', data)
+      if (import.meta.env.DEV) console.log('[AuthContext] fetchCompany: empresa carregada com sucesso.', data)
       setCompany(data)
       return data
     } catch (error: any) {
@@ -129,16 +131,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [])
 
   const fetchFreelancer = useCallback(async (userId: string) => {
-    console.log('[AuthContext] fetchFreelancer: iniciando busca...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] fetchFreelancer: iniciando busca...', userId)
     try {
       const { data, error } = await supabase
         .from('freelancers')
-        .select('*')
+        .select('id, profile_id, habilidades, habilidades_outros, stripe_account_id, created_at, bio, ocupacao, anos_experiencia, valor_hora, raio_km, perfil_completo_at, validapay_form_id, validapay_onboarding_status, validapay_url_documentscopy, validapay_proposal_id, validapay_documents_received_at, validapay_approval_seen_at')
         .eq('profile_id', userId)
         .maybeSingle()
 
       if (error) throw error
-      console.log('[AuthContext] fetchFreelancer: freelancer carregado com sucesso.', data)
+      if (import.meta.env.DEV) console.log('[AuthContext] fetchFreelancer: freelancer carregado com sucesso.', data)
       setFreelancer(data)
       return data
     } catch (error: any) {
@@ -155,9 +157,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [])
 
   const loadUserData = useCallback(async (userId: string) => {
-    console.log('[AuthContext] loadUserData: iniciando carregamento de dados...', userId)
+    if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: iniciando carregamento de dados...', userId)
     const profileData = await fetchProfile(userId)
-    console.log('[AuthContext] loadUserData: resultado de fetchProfile:', profileData?.tipo)
+    if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: resultado de fetchProfile:', profileData?.tipo)
     if (profileData?.tipo === 'empresa') {
       await fetchCompany(userId)
       setFreelancer(null)
@@ -165,11 +167,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await fetchFreelancer(userId)
       setCompany(null)
     } else {
-      console.log('[AuthContext] loadUserData: tipo de perfil desconhecido ou nulo, limpando estados.')
+      if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: tipo de perfil desconhecido ou nulo, limpando estados.')
       setCompany(null)
       setFreelancer(null)
     }
-    console.log('[AuthContext] loadUserData: finalizado.')
+    if (import.meta.env.DEV) console.log('[AuthContext] loadUserData: finalizado.')
   }, [fetchProfile, fetchCompany, fetchFreelancer])
 
   useEffect(() => {
@@ -198,7 +200,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log(`[AuthContext] onAuthStateChange — evento: ${event}, session: ${!!session}`)
+      if (import.meta.env.DEV) console.log(`[AuthContext] onAuthStateChange — evento: ${event}, session: ${!!session}`)
 
       // Aguarda getSession() terminar antes de processar qualquer evento
       if (!initializedRef.current) return

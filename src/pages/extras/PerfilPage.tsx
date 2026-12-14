@@ -115,7 +115,7 @@ export default function PerfilPage({ customProfileId }: PerfilPageProps) {
       // 1. Carregar perfil e dados de freelancer
       const { data: profileData, error: profileError } = await supabase
         .from('profiles')
-        .select('*, freelancers(*)')
+        .select('*, freelancers(id, bio, habilidades)')
         .eq('id', profileId)
         .single()
 

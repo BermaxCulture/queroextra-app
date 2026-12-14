@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { fetchCompanyCardMap } from '@/lib/companyCards'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button, InputOTP, TopBar, useToast, SkeletonCard } from '@/components/ui'
 import {
@@ -157,11 +158,9 @@ export default function FreelancerCheckinPage() {
             job_id,
             jobs!inner(
               id,
+              company_id,
               titulo,
-              categoria,
-              companies(
-                profiles(id, nome)
-              )
+              categoria
             )
           `)
           .eq('id', applicationId)
@@ -172,11 +171,21 @@ export default function FreelancerCheckinPage() {
       if (!appResult.error && appResult.data) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const raw = appResult.data as any
+        let companyNome = 'Estabelecimento'
+        let companyProfileId = ''
+        if (raw.jobs?.company_id) {
+          const cardMap = await fetchCompanyCardMap([raw.jobs.company_id])
+          const card = cardMap[raw.jobs.company_id]
+          if (card) {
+            companyNome = card.nome
+            companyProfileId = card.profile_id
+          }
+        }
         setTurnoInfo({
           job_titulo:         raw.jobs?.titulo    ?? '',
           job_categoria:      raw.jobs?.categoria ?? null,
-          company_nome:       raw.jobs?.companies?.profiles?.nome ?? 'Estabelecimento',
-          company_profile_id: raw.jobs?.companies?.profiles?.id  ?? '',
+          company_nome:       companyNome,
+          company_profile_id: companyProfileId,
           job_id:             raw.jobs?.id ?? raw.job_id ?? '',
         })
       }
