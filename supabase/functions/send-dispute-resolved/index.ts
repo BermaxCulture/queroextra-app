@@ -1,6 +1,18 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+// Escapa valores controlados pelo usuario antes de interpolar no HTML do e-mail
+function esc(s: unknown): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 }
 
 // Mesmo estilo visual dos outros e-mails do projeto (ver validapay-webhook/index.ts)
@@ -81,14 +93,32 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Apenas administradores podem disparar estes e-mails
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_ANON_KEY')!,
+      {
+        global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+        auth: { persistSession: false },
+      },
+    )
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return json({ error: 'nao autenticado' }, 401)
+    const { data: perfil } = await supabase
+      .from('profiles')
+      .select('tipo')
+      .eq('id', user.id)
+      .maybeSingle()
+    if (perfil?.tipo !== 'admin') return json({ error: 'acesso negado' }, 403)
+
     const { titulo, decisao, observacao, empresa_email, freelancer_email } = await req.json()
 
     if (!decisao || !['estornado', 'liberado', 'sem_acao'].includes(decisao)) {
       return json({ error: 'decisao inválida' }, 400)
     }
 
-    const vaga = titulo ?? 'sua vaga'
-    const nota = observacao ? `<br><br><em>Observação da equipe: ${observacao}</em>` : ''
+    const vaga = esc(titulo ?? 'sua vaga')
+    const nota = observacao ? `<br><br><em>Observação da equipe: ${esc(observacao)}</em>` : ''
 
     if (empresa_email) {
       const empresaContent = {
