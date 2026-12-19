@@ -30,7 +30,8 @@ import ExtrasHome from '@/pages/extras/ExtrasHome'
 import AdminDashboard from '@/pages/admin/AdminDashboard'
 import AdminLoginPage from '@/pages/admin/AdminLoginPage'
 import ValidarEmpresas from '@/pages/admin/ValidarEmpresas'
-import PagamentosConfigPage from '@/pages/admin/PagamentosConfigPage'
+import AdminUsuarios from '@/pages/admin/AdminUsuarios'
+import AdminFinancas from '@/pages/admin/AdminFinancas'
 import RepassesPage from '@/pages/admin/RepassesPage'
 import AdminLayout from '@/pages/admin/AdminLayout'
 
@@ -134,11 +135,21 @@ function App() {
               }
             />
             <Route
-              path="/admin/pagamentos"
+              path="/admin/usuarios"
               element={
                 <ProtectedRoute allowedRole="admin" loginPath="/admin/login">
                   <AdminLayout>
-                    <PagamentosConfigPage />
+                    <AdminUsuarios />
+                  </AdminLayout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/financas"
+              element={
+                <ProtectedRoute allowedRole="admin" loginPath="/admin/login">
+                  <AdminLayout>
+                    <AdminFinancas />
                   </AdminLayout>
                 </ProtectedRoute>
               }
