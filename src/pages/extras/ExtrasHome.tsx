@@ -11,7 +11,6 @@ import MeusExtrasPage from './MeusExtrasPage'
 import PerfilPage from './PerfilPage'
 import EmpresaPerfilPage from './EmpresaPerfilPage'
 import FreelancerCheckinPage from './FreelancerCheckinPage'
-import OnboardingModal from './OnboardingPage'
 import FreelancerPerfilOnboarding from './FreelancerPerfilOnboarding'
 import { CarteirePage } from './CarteirePage'
 import { useAuth } from '@/contexts/AuthContext'
@@ -67,9 +66,6 @@ export default function ExtrasHome() {
 
       {/* Etapa de perfil no primeiro acesso — cobre tudo até ser concluída */}
       {precisaCompletarPerfil && <FreelancerPerfilOnboarding />}
-
-      {/* Modal de onboarding — aparece sobre o conteúdo se status for null */}
-      <OnboardingModal />
 
       {/* Conteúdo principal */}
       <div className="flex-1 min-w-0">
